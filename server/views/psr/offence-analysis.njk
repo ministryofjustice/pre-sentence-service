@@ -1,6 +1,7 @@
 {% extends "../partials/psrPageLayout.njk" %}
 
 {% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+{% from "govuk/components/details/macro.njk" import govukDetails %}
 {% from "components/text-editor/macro.njk" import picTextEditor %}
 
 
@@ -98,6 +99,11 @@
   <section class="section-wrapper">
     <h2 class="govuk-heading-l govuk-!-margin-bottom-6" id="previous-offending-behaviour">Analyse previous offending behaviour and response to supervision</h2>
 
+    {{ govukDetails({
+      summaryText: "Help if the defendant has no previous offending behaviour or experience of supervision",
+      text: "If the defendant has no previous offending behaviour or experience of supervision, state this and briefly explain why this does not apply. This makes clear to the judge that nothing has been missed."
+    }) }}
+
     {{ picTextEditor({
       label: {
         text: "Analyse previous offending behaviour and response to supervision",
@@ -109,7 +115,7 @@
       rows: "10",
       longText: true,
       hint: {
-        text: "Identify patterns in previous offending, factors linked to this behaviour and protective factors which could explain gaps in offending. Highlight any previous responses to supervision, considering levels of compliance and reasons for this, such as relevant lived experience. If there is no previous offending behaviour or response to supervision, briefly explain why this does not apply."
+        text: "Identify patterns in previous offending, factors linked to this behaviour and protective factors which could explain gaps in offending. Highlight any previous responses to supervision, considering levels of compliance and reasons for this, such as relevant lived experience."
       },
       errorMessage: {
         text: formValidation.errors.offencesPattern

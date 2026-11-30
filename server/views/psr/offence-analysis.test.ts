@@ -130,11 +130,24 @@ describe('offence-analysis.njk', () => {
     expect(res).not.toContain('Unable to fetch offence details from NDelius')
   })
 
-  it('appends the new guidance sentence to the offencesPattern hint', () => {
+  it('renders a details component with help for defendants with no previous offending behaviour', () => {
     const res = render({ offencesAvailable: true, offencesData: { mainOffence: { description: 'Theft' } } })
 
-    expect(res).toContain(
-      'If there is no previous offending behaviour or response to supervision, briefly explain why this does not apply.'
+    expect(res).toContain('govuk-details')
+    expect(res).toContain('Help if the defendant has no previous offending behaviour or experience of supervision')
+    expect(res).toContain('briefly explain why this does not apply')
+  })
+
+  it('places the details component within the previous offending behaviour section', () => {
+    const res = render({ offencesAvailable: true, offencesData: { mainOffence: { description: 'Theft' } } })
+
+    const sectionStart = res.indexOf('Analyse previous offending behaviour and response to supervision')
+    const detailsPosition = res.indexOf(
+      'Help if the defendant has no previous offending behaviour or experience of supervision'
     )
+    const editorPosition = res.indexOf('id="offencesPattern"')
+    expect(sectionStart).toBeGreaterThan(-1)
+    expect(detailsPosition).toBeGreaterThan(sectionStart)
+    expect(editorPosition).toBeGreaterThan(detailsPosition)
   })
 })

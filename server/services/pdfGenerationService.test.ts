@@ -19,6 +19,7 @@ const report = {
   id: 'report-1',
   reportType: 'PSR',
   offences: storedOffences,
+  person: { crn: 'X123456' },
   pages: [
     {
       questions: [
@@ -79,6 +80,7 @@ describe('PdfGenerationService', () => {
       'reports/psr',
       expect.objectContaining({
         data: expect.objectContaining({
+          crn: 'X123456',
           sourcesOfInformationList: {
             predefined: [
               { label: 'CPS summary', used: true },
