@@ -4,6 +4,7 @@ import { ensureStoredOffences } from '../../utils/offenceSnapshot'
 import { editOffencesModel } from '../../schemas/edit-offences'
 import { validateForm } from '../../utils/formValidation'
 import { ReportOffence, ReportOffences } from '../../@types/reportOffences'
+import logger from '../../../logger'
 
 interface EditOffencesRow {
   description: string
@@ -143,11 +144,17 @@ export default class EditOffencesController extends BaseController {
 
     const validatedForm = validateForm(req.body, this.model)
 
-    if (validatedForm.isValid && report.offences) {
+    let saveError = false
+    if (validatedForm.isValid) {
       const offences = buildReportOffencesFromBody(req.body)
-      await this.reportService.updateReportOffences(reportId, offences)
-      res.redirect(`/${this.path}/${reportId}/${this.redirectPath}`)
-      return
+      try {
+        await this.reportService.updateReportOffences(reportId, offences)
+        res.redirect(`/${this.path}/${reportId}/${this.redirectPath}`)
+        return
+      } catch (error) {
+        logger.warn({ reportId, error }, 'Failed to save edited offences')
+        saveError = true
+      }
     }
 
     const editOffences = buildEditOffencesFromBody(req.body)
@@ -161,7 +168,8 @@ export default class EditOffencesController extends BaseController {
         ...this.report,
         ...this.data,
         editOffences,
-        offencesAvailable: Boolean(report.offences),
+        offencesAvailable: true,
+        saveError,
       },
       formValidation: {
         isValid: validatedForm.isValid,

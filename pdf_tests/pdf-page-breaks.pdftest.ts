@@ -63,7 +63,7 @@ describe('long unbroken text wraps instead of clipping at the page edge', () => 
     const documentText = pages
       .join('')
       .replace(/\s+/g, '')
-      .replace(/OFFICIALPage\d+of\d+/g, '')
+      .replace(/OFFICIAL(-SENSITIVE)?Page\d+of\d+/g, '')
     expect(documentText).toContain(proposal)
     expect(documentText).toContain(rationale)
   })

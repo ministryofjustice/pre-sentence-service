@@ -238,7 +238,7 @@ describe('EditOffencesController', () => {
       })
     })
 
-    it('does not call updateReportOffences when the report has no stored offences snapshot', async () => {
+    it('saves offences and redirects even when the report has no stored offences snapshot', async () => {
       mockReportService.getReportById = jest.fn().mockResolvedValue({ ...mockReport, offences: null })
       mockRequest.body = {
         mainOffenceDescription: 'Criminal damage to property',
@@ -251,13 +251,39 @@ describe('EditOffencesController', () => {
 
       await controller.post(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
 
-      expect(mockReportService.updateReportOffences).not.toHaveBeenCalled()
+      expect(mockReportService.updateReportOffences).toHaveBeenCalledWith('report-123', {
+        mainOffence: { description: 'Criminal damage to property', date: '2024-04-12', code: '03001' },
+        additionalOffences: [],
+      })
+      expect(mockResponse.redirect).toHaveBeenCalledWith('/psr/report-123/offence-analysis')
+    })
+
+    it('re-renders with saveError and the entered values when updateReportOffences fails', async () => {
+      mockReportService.updateReportOffences = jest.fn().mockRejectedValue(new Error('database unavailable'))
+      mockRequest.body = {
+        mainOffenceDescription: 'Criminal damage to property',
+        mainOffenceDate: '2024-04-12',
+        mainOffenceCode: '03001',
+        additionalOffenceDescription: ['Assault on emergency worker'],
+        additionalOffenceDate: ['2024-04-12'],
+        additionalOffenceCode: ['02004'],
+      }
+
+      await controller.post(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
+
       expect(mockResponse.redirect).not.toHaveBeenCalled()
       expect(mockResponse.render).toHaveBeenCalledWith(
         'psr/edit-offences',
         expect.objectContaining({
           data: expect.objectContaining({
-            offencesAvailable: false,
+            saveError: true,
+            offencesAvailable: true,
+            editOffences: {
+              mainOffenceDescription: 'Criminal damage to property',
+              mainOffenceDate: '2024-04-12',
+              mainOffenceCode: '03001',
+              additionalOffences: [{ description: 'Assault on emergency worker', date: '2024-04-12', code: '02004' }],
+            },
           }),
         })
       )

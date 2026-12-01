@@ -170,6 +170,21 @@ describe('edit-offences.njk', () => {
     expect(res).not.toContain('name="additionalOffenceDescription"')
   })
 
+  it('shows the save error banner and keeps the form with entered values when saveError is set', () => {
+    const res = render({ ...baseData, saveError: true })
+
+    expect(res).toContain('Your changes have not been saved')
+    expect(res).toContain('There was a problem saving the offences. Try again.')
+    expect(res).toContain('name="mainOffenceDescription"')
+    expect(res).toContain('value="Burglary"')
+  })
+
+  it('does not show the save error banner by default', () => {
+    const res = render(baseData)
+
+    expect(res).not.toContain('There was a problem saving the offences. Try again.')
+  })
+
   it('still renders the form, not the warning, on an add/remove re-render payload', () => {
     const res = render({
       editOffences: {

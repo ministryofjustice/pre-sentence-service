@@ -2,6 +2,7 @@
 
 {% from "govuk/components/input/macro.njk" import govukInput %}
 {% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
 
 {% set currentPage = 'Offence analysis' %}
 {% set pageTitle = preSentenceType + " - Edit offences" %}
@@ -9,6 +10,20 @@
 {% block reportForm %}
 
 <form method="post" novalidate>
+  {% if data.saveError %}
+    {% set saveErrorHtml %}
+      <h3 class="govuk-notification-banner__heading">Your changes have not been saved</h3>
+      <p class="govuk-body">There was a problem saving the offences. Try again.</p>
+    {% endset %}
+
+    {{ govukNotificationBanner({
+      titleText: 'There is a problem',
+      html: saveErrorHtml,
+      role: 'alert',
+      classes: 'app-notification-banner-error'
+    }) }}
+  {% endif %}
+
   <div class="govuk-!-margin-bottom-7">
     <h1 class="govuk-heading-xl govuk-!-margin-bottom-4">Edit offences</h1>
     <p class="govuk-body">Any edits you make in PSR will not be shown in nDelius.</p>

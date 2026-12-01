@@ -512,6 +512,22 @@ export default class ReportService {
     return this.reportDetailsService.updateReportDetails(reportId, { offences })
   }
 
+  public async saveReportOffencesIfAbsent(reportId: string, offences: ReportOffences): Promise<ReportOffences> {
+    return dataSource.transaction(async manager => {
+      const report = await this.reportDetailsService.getReportDetailsByIdForUpdate(reportId, manager)
+
+      if (report?.offences) {
+        return report.offences
+      }
+
+      if (report && !report.isDeleted) {
+        await this.reportDetailsService.updateReportDetails(reportId, { offences }, manager)
+      }
+
+      return offences
+    })
+  }
+
   public async hasReportBeenSigned(id: string): Promise<boolean> {
     return this.reportStatusHistoryService.hasEverHadStatus(id, ReportStatus.COMPLETED)
   }

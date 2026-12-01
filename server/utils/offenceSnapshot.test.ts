@@ -60,7 +60,7 @@ describe('ensureStoredOffences', () => {
       getOffences: jest.fn(),
     } as unknown as jest.Mocked<PreSentenceToDeliusService>
 
-    mockReportService.updateReportOffences = jest.fn()
+    mockReportService.saveReportOffencesIfAbsent = jest.fn()
   })
 
   it('returns stored offences without calling the API', async () => {
@@ -70,19 +70,29 @@ describe('ensureStoredOffences', () => {
 
     expect(result).toEqual(storedOffences)
     expect(mockPreSentenceToDeliusService.getOffences).not.toHaveBeenCalled()
-    expect(mockReportService.updateReportOffences).not.toHaveBeenCalled()
+    expect(mockReportService.saveReportOffencesIfAbsent).not.toHaveBeenCalled()
   })
 
   it('fetches, persists and returns offences when none are stored', async () => {
     const report = { ...baseReport, offences: null }
     mockPreSentenceToDeliusService.getOffences.mockResolvedValue(apiOffenceDetails)
-    mockReportService.updateReportOffences.mockResolvedValue({ ...report, offences: fetchedOffences })
+    mockReportService.saveReportOffencesIfAbsent.mockResolvedValue(fetchedOffences)
 
     const result = await ensureStoredOffences(report, mockReportService, mockPreSentenceToDeliusService)
 
     expect(mockPreSentenceToDeliusService.getOffences).toHaveBeenCalledWith('report-123')
-    expect(mockReportService.updateReportOffences).toHaveBeenCalledWith('report-123', fetchedOffences)
+    expect(mockReportService.saveReportOffencesIfAbsent).toHaveBeenCalledWith('report-123', fetchedOffences)
     expect(result).toEqual(fetchedOffences)
+  })
+
+  it('returns the stored offences when another request saved a snapshot first', async () => {
+    const report = { ...baseReport, offences: null }
+    mockPreSentenceToDeliusService.getOffences.mockResolvedValue(apiOffenceDetails)
+    mockReportService.saveReportOffencesIfAbsent.mockResolvedValue(storedOffences)
+
+    const result = await ensureStoredOffences(report, mockReportService, mockPreSentenceToDeliusService)
+
+    expect(result).toEqual(storedOffences)
   })
 
   it('returns null when the API call fails', async () => {
@@ -92,7 +102,7 @@ describe('ensureStoredOffences', () => {
     const result = await ensureStoredOffences(report, mockReportService, mockPreSentenceToDeliusService)
 
     expect(result).toBeNull()
-    expect(mockReportService.updateReportOffences).not.toHaveBeenCalled()
+    expect(mockReportService.saveReportOffencesIfAbsent).not.toHaveBeenCalled()
   })
 
   it('returns null when no delius service is provided', async () => {
@@ -101,13 +111,13 @@ describe('ensureStoredOffences', () => {
     const result = await ensureStoredOffences(report, mockReportService, undefined)
 
     expect(result).toBeNull()
-    expect(mockReportService.updateReportOffences).not.toHaveBeenCalled()
+    expect(mockReportService.saveReportOffencesIfAbsent).not.toHaveBeenCalled()
   })
 
   it('returns fetched offences even when persisting the snapshot fails', async () => {
     const report = { ...baseReport, offences: null }
     mockPreSentenceToDeliusService.getOffences.mockResolvedValue(apiOffenceDetails)
-    mockReportService.updateReportOffences.mockRejectedValue(new Error('DB Error'))
+    mockReportService.saveReportOffencesIfAbsent.mockRejectedValue(new Error('DB Error'))
 
     const result = await ensureStoredOffences(report, mockReportService, mockPreSentenceToDeliusService)
 

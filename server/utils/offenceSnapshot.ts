@@ -29,10 +29,9 @@ export async function ensureStoredOffences(
   }
 
   try {
-    await reportService.updateReportOffences(report.id, offences)
+    return await reportService.saveReportOffencesIfAbsent(report.id, offences)
   } catch (error) {
     logger.warn({ reportId: report.id, error }, 'Failed to persist offences snapshot')
+    return offences
   }
-
-  return offences
 }

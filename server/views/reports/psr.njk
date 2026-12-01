@@ -33,29 +33,17 @@
 
     <h2 class="govuk-heading-m">Offence analysis</h2>
 
-    <table class="govuk-table govuk-table--no-borders">
-        <thead class="govuk-table__head">
-            <tr class="govuk-table__row">
-            <th class="govuk-table__header table-header">Offences under consideration</th>
-            <th class="govuk-table__header table-header">Date of offence</th>
-            </tr>
-        </thead>
-        <tbody class="govuk-table__body">
-            <tr class="govuk-table__row">
-            <td class="govuk-table__cell govuk-body-s">
-                <strong>{{ data.offenceData.mainOffence.description }}</strong>
-            </td>
-            <td class="govuk-table__cell govuk-body-s">{% if data.offenceData.mainOffence.date %}{{ data.offenceData.mainOffence.date | formatDate }}{% endif %}</td>
-            </tr>
+    <h3 class="govuk-heading-s">Offences under consideration</h3>
 
-            {% for offence in data.offenceData.additionalOffences %}
-                <tr class="govuk-table__row">
-                <td class="govuk-table__cell govuk-body-s">{{ offence.description }}</td>
-                <td class="govuk-table__cell govuk-body-s">{% if offence.date %}{{ offence.date | formatDate }}{% endif %}</td>
-                </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <p class="govuk-body-s govuk-!-margin-bottom-1"><strong>Main offence</strong></p>
+    <p class="govuk-body-s">{{ data.offenceData.mainOffence.description }}{% if data.offenceData.mainOffence.date %} - {{ data.offenceData.mainOffence.date | formatDate }}{% endif %}</p>
+
+    {% if data.offenceData.additionalOffences.length %}
+        <p class="govuk-body-s govuk-!-margin-bottom-1"><strong>Additional offences</strong></p>
+        {% for offence in data.offenceData.additionalOffences %}
+            <p class="govuk-body-s{% if not loop.last %} govuk-!-margin-bottom-0{% endif %}">{{ offence.description }}{% if offence.date %} - {{ offence.date | formatDate }}{% endif %}</p>
+        {% endfor %}
+    {% endif %}
 
     <h3 class="govuk-heading-s">Analysis of offences under consideration</h3>
 
