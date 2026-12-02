@@ -49,7 +49,7 @@ export default class OffenceAnalysisController extends BaseController {
       } catch (error) {
         const err = ensureError(error)
         const errorType = classifyError(err)
-        
+
         logger.warn(
           {
             reportId,
@@ -58,7 +58,7 @@ export default class OffenceAnalysisController extends BaseController {
           },
           'Failed to fetch offences for offence analysis'
         )
-        
+
         this.data = {
           ...this.data,
           offencesAvailable: false,
