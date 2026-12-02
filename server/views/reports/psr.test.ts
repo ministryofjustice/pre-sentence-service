@@ -12,36 +12,32 @@ const mockConfig = {
   },
 }
 
+const baseData = {
+  name: 'Test Defendant',
+  dateOfBirth: new Date(1990, 0, 15),
+  ageInYears: 36,
+  address: {
+    buildingName: '',
+    addressNumber: '1',
+    streetName: 'Test Street',
+    town: 'Testtown',
+    district: 'Testshire',
+    county: 'Testland',
+    postcode: 'TE1 1ST',
+  },
+  offenceData: {
+    mainOffence: { description: 'Test main offence', date: '2026-01-01' },
+    additionalOffences: [],
+  },
+  sourcesOfInformationList: { predefined: [], custom: [] },
+}
+
 jest.mock('../../config', () => ({
   __esModule: true,
   default: mockConfig,
 }))
 
 import nunjucksSetup from '../../utils/nunjucksSetup'
-
-describe('reports/psr.njk completed timestamp', () => {
-  let env: nunjucks.Environment
-
-  const baseData = {
-    name: 'Test Defendant',
-    dateOfBirth: new Date(1990, 0, 15),
-    ageInYears: 36,
-    address: {
-      buildingName: '',
-      addressNumber: '1',
-      streetName: 'Test Street',
-      town: 'Testtown',
-      district: 'Testshire',
-      county: 'Testland',
-      postcode: 'TE1 1ST',
-    },
-    offenceData: {
-      mainOffence: { description: 'Test main offence', date: '2026-01-01' },
-      additionalOffences: [],
-    },
-    sourcesOfInformationList: { predefined: [], custom: [] },
-  }
-
 
 describe('reports/psr.njk completed timestamp', () => {
   let env: nunjucks.Environment
@@ -236,7 +232,7 @@ describe('reports/psr.njk sentencing proposal versions', () => {
     expect(res).toContain('Some alternatives')
   })
 
-  it('hide alternative sentencing options for v2 reports', () => {
+  it('hides alternative sentencing options for v2 reports', () => {
     const res = render({
       ...baseData,
       sentencingProposalVersion: '2',
@@ -246,13 +242,13 @@ describe('reports/psr.njk sentencing proposal versions', () => {
     expect(res).not.toContain('Some alternatives')
   })
 
-  it('show the v2 impact section only when a custodial sentence is possible', () => {
+  it('shows the v2 impact section only when a custodial sentence is possible', () => {
     const v2 = {
       ...baseData,
       sentencingProposalVersion: '2',
     }
 
-    const possibeCustodial = render({
+    const possibleCustodial = render({
       ...v2,
       custodialSentenceConsideration: 'possible',
       custodialSentenceImpact: 'Some impact',
@@ -262,7 +258,7 @@ describe('reports/psr.njk sentencing proposal versions', () => {
       custodialSentenceConsideration: 'not-threshold',
     })
 
-    expect(possibeCustodial).toContain('Impact of a custodial sentence')
+    expect(possibleCustodial).toContain('Impact of a custodial sentence')
     expect(nonCustodial).not.toContain('Impact of a custodial sentence')
   })
 })
