@@ -6,9 +6,10 @@ import type { DefendantDetails, OffenceDetails } from '../@types/preSentenceToDe
 
 import config from '../config'
 import logger from '../../logger'
-import { LogDependency, LogEvent, LogHttpMethod } from '../utils/logging'
+import { extractEnvironment, LogDependency, LogEvent, LogHttpMethod } from '../utils/logging'
 import sanitise from '../sanitisedError'
 import { HttpError } from 'http-errors'
+import { ensureError } from '../utils/errorHandling'
 
 export interface IContextAddress {
   noFixedAbode: boolean
@@ -80,22 +81,25 @@ export default class PreSentenceToDeliusService {
     } = {}) => {
       const time = new Date().getTime()
       try {
+        let retryAttempt = 0
         const clientToken = await this.getApiClientToken()
         const result = await superagent
           .get(path)
           .agent(keepaliveAgent)
-          .retry(2, (err, retryCount) => {
+          .retry(2, (err, res) => {
+            retryAttempt++
+
             if (err) {
               logger.warn(
                 {
                   event: LogEvent.DependencyRetry,
                   dependency: LogDependency.PreSentenceToDelius,
-                  retryAttempt: retryCount,
+                  attempt: retryAttempt,
+                  message: err.message,
                   errorCode: err.code,
-                  err,
-                  path,
+                  statusCode: err.status,
                 },
-                `PreSentenceToDeliusService: Retry attempt ${retryCount}`
+                'PreSentenceToDeliusService: Retry attempt after error'
               )
             }
             return undefined
@@ -108,27 +112,29 @@ export default class PreSentenceToDeliusService {
 
         const durationMillis = Math.ceil(new Date().getTime() - time)
         logger.debug(
-          { path, query, durationMillis },
+          { durationMillis },
           'PreSentenceToDeliusService: Client GET using clientId credentials'
         )
 
         return raw ? result : result.body
-      } catch (e) {
-        const error = e as HttpError
-        const sanitisedError = sanitise(error)
+      } catch (error) {
+        const err = ensureError(error)
+        const environment = extractEnvironment()
 
         logger.error(
           {
             event: LogEvent.DependencyFailed,
             dependency: LogDependency.PreSentenceToDelius,
             httpMethod: LogHttpMethod.Get,
-            statusCode: sanitisedError.status,
-            errorName: error.name,
+            statusCode: err.status,
+            errorName: err.name,
+            message: err.message,
+            environment,
           },
           'Failed to retrieve data from Pre-Sentence to Delius'
         )
 
-        throw sanitisedError
+        throw err
       }
     }
   }
