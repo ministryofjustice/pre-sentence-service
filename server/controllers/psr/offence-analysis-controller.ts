@@ -5,6 +5,8 @@ import { toOffencesViewModel } from '../../utils/apiDataTransformers'
 import { ensureStoredOffences } from '../../utils/offenceSnapshot'
 import { offenceAnalysisModel } from '../../schemas/offence-analysis'
 import logger from '../../../logger'
+import { ensureError } from '../../utils/errorHandling'
+import { classifyError } from '../../utils/logging'
 
 export const pageFields: Array<string> = ['pnc', 'offencesUnderConsideration', 'offencesPattern']
 
@@ -28,16 +30,35 @@ export default class OffenceAnalysisController extends BaseController {
     const reportId = req.params.reportId
 
     if (reportId && this.report) {
-      const offences = await ensureStoredOffences(this.report, this.reportService, this.preSentenceToDeliusService)
+      try {
+        const offences = await ensureStoredOffences(this.report, this.reportService, this.preSentenceToDeliusService)
 
-      if (offences) {
-        this.data = {
-          ...this.data,
-          offencesData: toOffencesViewModel(offences),
-          offencesAvailable: true,
+        if (offences) {
+          this.data = {
+            ...this.data,
+            offencesData: toOffencesViewModel(offences),
+            offencesAvailable: true,
+          }
+        } else {
+          logger.warn({ reportId }, 'Offences not available for offence analysis page')
+          this.data = {
+            ...this.data,
+            offencesAvailable: false,
+          }
         }
-      } else {
-        logger.warn({ reportId }, 'Offences not available for offence analysis page')
+      } catch (error) {
+        const err = ensureError(error)
+        const errorType = classifyError(err)
+
+        logger.warn(
+          {
+            reportId,
+            errorName: err.name,
+            errorType,
+          },
+          'Failed to fetch offences for offence analysis'
+        )
+
         this.data = {
           ...this.data,
           offencesAvailable: false,

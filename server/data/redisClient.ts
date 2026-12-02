@@ -1,7 +1,7 @@
 import { createClient } from 'redis'
 
 import logger from '../../logger'
-import { LogDependency, LogOperation, LogEvent } from '../utils/logging'
+import { LogDependency, LogOperation, LogEvent, extractEnvironment } from '../utils/logging'
 import config from '../config'
 
 export type RedisClient = ReturnType<typeof createClient>
@@ -35,11 +35,17 @@ export const createRedisClient = (): RedisClient => {
   })
 
   client.on('error', (error: Error) => {
+    const environment = extractEnvironment()
+
     logger.error(
       {
-        err: error,
         event: LogEvent.DependencyFailed,
         dependency: LogDependency.Redis,
+        operation: LogOperation.Connect,
+        errorName: error.name,
+        errorCode: (error as Error & { code?: string }).code,
+        message: error.message,
+        environment,
       },
       'Redis client error'
     )
