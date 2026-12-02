@@ -21,7 +21,7 @@ function getApiClientTokenFromHmppsAuth(username?: string): Promise<superagent.R
 
   logger.info(`HMPPS Auth request '${authRequest}'`)
   logger.info(`For client id '${clientId}'`)
-  
+
   return superagent
     .post(`${hmppsAuthUrl}/oauth/token`)
     .set('Authorization', clientToken)

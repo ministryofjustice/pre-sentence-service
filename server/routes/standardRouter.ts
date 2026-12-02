@@ -42,7 +42,7 @@ export default function standardRouter(userService: UserService): Router {
     router.use(authorisationMiddleware())
     router.use(auth.authenticationMiddleware(tokenVerifier))
     router.use(csrfSynchronisedProtection)
-    
+
     // Telemetry enrichment - adds user metadata; userUuid (auto) and authSource, to spans
     router.use(
       telemetryMiddleware.addUserMetadataToTelemetry({
