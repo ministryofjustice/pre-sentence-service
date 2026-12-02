@@ -15,6 +15,7 @@ import createError from 'http-errors'
 import config from '../config'
 import { dataSource } from '../repositories/db'
 import { initialVersionedPage } from '../utils/pageSchemaVersion'
+import { ensureError } from '../utils/errorHandling'
 
 const FIELD_MAX_BY_KEY: Record<string, number> = {
   proposedSentence: PROPOSED_SENTENCE_MAX,
@@ -611,12 +612,19 @@ export default class ReportService {
         return
       } catch (error) {
         lastError = error
+        const err = ensureError(error)
+
         if (attempt < PUBLISH_MAX_ATTEMPTS) {
-          logger.warn('Domain event publish attempt failed, retrying', {
-            reportId: eventData.reportId,
-            attempt,
-            error: error instanceof Error ? error.message : String(error),
-          })
+          logger.warn(
+            {
+              reportId: eventData.reportId,
+              attempt,
+              message: err.message,
+              status: err.status,
+            },
+            'Domain event publish attempt failed, retrying'
+          )
+
           await sleep(PUBLISH_BACKOFF_MS[attempt - 1] ?? PUBLISH_BACKOFF_MS[PUBLISH_BACKOFF_MS.length - 1])
         }
       }
