@@ -8,6 +8,7 @@ import PreSentenceToDeliusService from './preSentenceToDeliusService'
 import SourcesOfInformationService from './sourcesOfInformationService'
 import type { Address, DefendantDetails } from '../@types/preSentenceToDelius'
 import { buildPdfSourcesOfInformation } from '../utils/sourcesOfInformationHelpers'
+import { toReportOffences } from '../utils/apiDataTransformers'
 import {
   configureReportData,
   getDraftHeader,
@@ -101,7 +102,7 @@ export default class PdfGenerationService {
     // BLOCK 2: Delius Service - Offences
     let offenceData
     try {
-      offenceData = await this.preSentenceToDeliusService.getOffences(reportId)
+      offenceData = report.offences ?? toReportOffences(await this.preSentenceToDeliusService.getOffences(reportId))
     } catch (error) {
       const err = ensureError(error)
       const errorType = classifyError(err)
