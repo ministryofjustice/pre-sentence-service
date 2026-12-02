@@ -111,10 +111,7 @@ export default class PreSentenceToDeliusService {
           .timeout(timeout)
 
         const durationMillis = Math.ceil(new Date().getTime() - time)
-        logger.debug(
-          { durationMillis },
-          'PreSentenceToDeliusService: Client GET using clientId credentials'
-        )
+        logger.debug({ durationMillis }, 'PreSentenceToDeliusService: Client GET using clientId credentials')
 
         return raw ? result : result.body
       } catch (error) {
