@@ -10,7 +10,8 @@ export default function createErrorHandler(production: boolean) {
 
     logger.error(
       {
-        err: error, // Safe here, typically a custom Error, not an HTTP response
+        message: error.message,
+        status: error.status || 500,
         event: LogEvent.RequestFailed,
         errorType,
         httpMethod: req.method,

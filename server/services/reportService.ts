@@ -591,11 +591,16 @@ export default class ReportService {
         const err = ensureError(error)
 
         if (attempt < PUBLISH_MAX_ATTEMPTS) {
-          logger.warn('Domain event publish attempt failed, retrying', {
-            reportId: eventData.reportId,
-            attempt,
-            err,
-          })
+          logger.warn(
+            {
+              reportId: eventData.reportId,
+              attempt,
+              message: err.message,
+              status: err.status,
+            },
+            'Domain event publish attempt failed, retrying'
+          )
+
           await sleep(PUBLISH_BACKOFF_MS[attempt - 1] ?? PUBLISH_BACKOFF_MS[PUBLISH_BACKOFF_MS.length - 1])
         }
       }

@@ -1,8 +1,9 @@
 import { SNSClient, PublishCommand, PublishCommandOutput } from '@aws-sdk/client-sns'
 import { fromTokenFile } from '@aws-sdk/credential-provider-web-identity'
 import logger from '../../logger'
-import { LogDependency, LogEvent, LogOperation } from '../utils/logging'
+import { classifyError, extractEnvironment, LogDependency, LogEvent, LogOperation } from '../utils/logging'
 import config from '../config'
+import { ensureError } from '../utils/errorHandling'
 
 export interface IReportEventData {
   reportId: string
@@ -180,8 +181,10 @@ export default class EventService {
         },
         'EventService: Domain event published successfully to SNS'
       )
-    } catch (e) {
-      const error = e as { code?: string; name?: string } | null | undefined
+    } catch (error) {
+      const err = ensureError(error)
+      const errorType = classifyError(err)
+      const environment = extractEnvironment()
 
       logger.error(
         {
@@ -189,13 +192,16 @@ export default class EventService {
           dependency: LogDependency.Sns,
           operation: LogOperation.Publish,
           eventType: domainEvent.eventType,
-          errorCode: error?.code,
-          errorName: error?.name,
+          errorCode: err.code,
+          statusCode: err.status,
+          errorName: err.name,
+          environment,
+          errorType,
         },
         'Failed to publish domain event to SNS'
       )
 
-      throw e
+      throw err
     }
 
     return result

@@ -230,14 +230,16 @@ export default class SignYourReportController extends BaseController {
       })
     } catch (error) {
       const err = ensureError(error)
+      const errorType = classifyError(err)
 
       logger.error(
         {
           event: LogEvent.RequestFailed,
           page: 'sign-your-report',
           reportId,
-          errorType: classifyError(err as HttpError),
-          err,
+          errorType,
+          message: err.message,
+          status: err.status,
         },
         'Failed to submit report after retries, rolled back submittedAt'
       )

@@ -3,7 +3,7 @@ import Agent, { HttpsAgent } from 'agentkeepalive'
 import logger from '../../logger'
 import { AgentConfig } from '../config'
 import sanitise from '../sanitisedError'
-import { classifyError, LogEvent, LogOperation } from '../utils/logging'
+import { classifyError, extractEnvironment, LogEvent, LogOperation } from '../utils/logging'
 
 export type ServiceCheck = () => Promise<string>
 
@@ -35,6 +35,7 @@ export function serviceCheckFactory(
           if (error) {
             const sanitisedError = sanitise(error)
             const errorType = classifyError(error)
+            const environment = extractEnvironment()
 
             logger.error(
               {
@@ -44,6 +45,7 @@ export function serviceCheckFactory(
                 statusCode: sanitisedError.status,
                 errorName: error.name,
                 errorType,
+                environment,
               },
               `Health check failed for: ${name}`
             )
