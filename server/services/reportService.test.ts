@@ -1073,6 +1073,86 @@ describe('reopenReport', () => {
   })
 })
 
+describe('updateReportOffences', () => {
+  let reportService: ReportService
+  let reportDetailsService: jest.Mocked<ReportDetailsService>
+
+  beforeEach(() => {
+    reportService = new ReportService()
+    reportDetailsService = (reportService as unknown as { reportDetailsService: jest.Mocked<ReportDetailsService> })
+      .reportDetailsService
+  })
+
+  it('passes the offences patch to reportDetailsService.updateReportDetails', async () => {
+    const offences = {
+      mainOffence: { description: 'Theft', code: 'TH68001', date: '2026-01-01' },
+      additionalOffences: [],
+    }
+    const updated = { id: 'r1', offences } as never
+    reportDetailsService.updateReportDetails = jest.fn().mockResolvedValue(updated)
+
+    const result = await reportService.updateReportOffences('r1', offences)
+
+    expect(reportDetailsService.updateReportDetails).toHaveBeenCalledWith('r1', { offences })
+    expect(result).toBe(updated)
+  })
+})
+
+describe('saveReportOffencesIfAbsent', () => {
+  let reportService: ReportService
+  let reportDetailsService: jest.Mocked<ReportDetailsService>
+
+  const offences = {
+    mainOffence: { description: 'Theft', code: 'TH68001', date: '2026-01-01' },
+    additionalOffences: [],
+  }
+
+  beforeEach(() => {
+    reportService = new ReportService()
+    reportDetailsService = (reportService as unknown as { reportDetailsService: jest.Mocked<ReportDetailsService> })
+      .reportDetailsService
+  })
+
+  it('saves the offences inside a locking transaction and returns them when none are stored', async () => {
+    reportDetailsService.getReportDetailsByIdForUpdate = jest
+      .fn()
+      .mockResolvedValue({ id: 'r1', offences: null, isDeleted: false })
+    reportDetailsService.updateReportDetails = jest.fn().mockResolvedValue({ id: 'r1', offences } as never)
+
+    const result = await reportService.saveReportOffencesIfAbsent('r1', offences)
+
+    expect(reportDetailsService.getReportDetailsByIdForUpdate).toHaveBeenCalledWith('r1', txManager)
+    expect(reportDetailsService.updateReportDetails).toHaveBeenCalledWith('r1', { offences }, txManager)
+    expect(result).toEqual(offences)
+  })
+
+  it('returns the stored offences without writing when another request already saved them', async () => {
+    const storedOffences = {
+      mainOffence: { description: 'Burglary', code: 'BU01001', date: '2026-02-02' },
+      additionalOffences: [],
+    }
+    reportDetailsService.getReportDetailsByIdForUpdate = jest
+      .fn()
+      .mockResolvedValue({ id: 'r1', offences: storedOffences, isDeleted: false })
+    reportDetailsService.updateReportDetails = jest.fn()
+
+    const result = await reportService.saveReportOffencesIfAbsent('r1', offences)
+
+    expect(reportDetailsService.updateReportDetails).not.toHaveBeenCalled()
+    expect(result).toEqual(storedOffences)
+  })
+
+  it('returns the fetched offences without writing when the report is missing', async () => {
+    reportDetailsService.getReportDetailsByIdForUpdate = jest.fn().mockResolvedValue(null)
+    reportDetailsService.updateReportDetails = jest.fn()
+
+    const result = await reportService.saveReportOffencesIfAbsent('r1', offences)
+
+    expect(reportDetailsService.updateReportDetails).not.toHaveBeenCalled()
+    expect(result).toEqual(offences)
+  })
+})
+
 describe('hasReportBeenSigned', () => {
   let reportService: ReportService
   let reportStatusHistoryService: jest.Mocked<ReportStatusHistoryService>

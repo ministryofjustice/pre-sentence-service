@@ -1,5 +1,6 @@
 import PersonDetailsService from './personDetailsService'
 import ReportDetailsService, { IReportDetails, IReportPage } from './reportDetailsService'
+import { ReportOffences } from '../@types/reportOffences'
 import SourcesOfInformationService from './sourcesOfInformationService'
 import ReportStatusHistoryService, { DELETED_STATUS } from './reportStatusHistoryService'
 import { SourceOfInformation } from '../utils/sourcesOfInformationHelpers'
@@ -508,6 +509,26 @@ export default class ReportService {
 
   public async updateReportStatus(reportId: string, status: ReportStatus): Promise<ReportDetails | null> {
     return this.reportDetailsService.updateReportStatus(reportId, status)
+  }
+
+  public async updateReportOffences(reportId: string, offences: ReportOffences): Promise<ReportDetails | null> {
+    return this.reportDetailsService.updateReportDetails(reportId, { offences })
+  }
+
+  public async saveReportOffencesIfAbsent(reportId: string, offences: ReportOffences): Promise<ReportOffences> {
+    return dataSource.transaction(async manager => {
+      const report = await this.reportDetailsService.getReportDetailsByIdForUpdate(reportId, manager)
+
+      if (report?.offences) {
+        return report.offences
+      }
+
+      if (report && !report.isDeleted) {
+        await this.reportDetailsService.updateReportDetails(reportId, { offences }, manager)
+      }
+
+      return offences
+    })
   }
 
   public async hasReportBeenSigned(id: string): Promise<boolean> {

@@ -12,32 +12,36 @@ const mockConfig = {
   },
 }
 
-const baseData = {
-  name: 'Test Defendant',
-  dateOfBirth: new Date(1990, 0, 15),
-  ageInYears: 36,
-  address: {
-    buildingName: '',
-    addressNumber: '1',
-    streetName: 'Test Street',
-    town: 'Testtown',
-    district: 'Testshire',
-    county: 'Testland',
-    postcode: 'TE1 1ST',
-  },
-  offenceData: {
-    mainOffence: { subCategory: { description: 'Test main offence' }, date: '01/01/2026' },
-    additionalOffences: [],
-  },
-  sourcesOfInformationList: { predefined: [], custom: [] },
-}
-
 jest.mock('../../config', () => ({
   __esModule: true,
   default: mockConfig,
 }))
 
 import nunjucksSetup from '../../utils/nunjucksSetup'
+
+describe('reports/psr.njk completed timestamp', () => {
+  let env: nunjucks.Environment
+
+  const baseData = {
+    name: 'Test Defendant',
+    dateOfBirth: new Date(1990, 0, 15),
+    ageInYears: 36,
+    address: {
+      buildingName: '',
+      addressNumber: '1',
+      streetName: 'Test Street',
+      town: 'Testtown',
+      district: 'Testshire',
+      county: 'Testland',
+      postcode: 'TE1 1ST',
+    },
+    offenceData: {
+      mainOffence: { description: 'Test main offence', date: '2026-01-01' },
+      additionalOffences: [],
+    },
+    sourcesOfInformationList: { predefined: [], custom: [] },
+  }
+
 
 describe('reports/psr.njk completed timestamp', () => {
   let env: nunjucks.Environment
@@ -71,6 +75,12 @@ describe('reports/psr.njk completed timestamp', () => {
 
     expect(res).toContain('Date and time completed:')
     expect(res).toContain('28 October 2026 at 14:02')
+  })
+
+  it('includes the case reference number when provided', () => {
+    const res = render({ ...baseData, crn: 'X123456' })
+
+    expect(res).toContain('Case reference number (CRN): </strong>X123456')
   })
 
   it('omits the heading when reportSubmittedAt is null (reopened/unsigned) even if the flag is on', () => {
@@ -122,6 +132,71 @@ describe('reports/psr.njk completed timestamp', () => {
     expect(renderSource(source, { ...baseData, reportSubmittedAt: null })).toBe(
       renderSource(baselineSource, { ...baseData, reportSubmittedAt: null })
     )
+  })
+
+  describe('offence analysis', () => {
+    it('renders the main offence description and formatted date from the stored offence shape', () => {
+      const res = render({
+        ...baseData,
+        offenceData: {
+          mainOffence: { description: 'Burglary', date: '2026-01-15' },
+          additionalOffences: [],
+        },
+      })
+
+      expect(res).toContain('Burglary')
+      expect(res).toContain('15/01/2026')
+    })
+
+    it('renders an empty date cell when the main offence has no date', () => {
+      const withDate = render({
+        ...baseData,
+        offenceData: {
+          mainOffence: { description: 'Burglary', date: '2026-01-15' },
+          additionalOffences: [],
+        },
+      })
+      const withoutDate = render({
+        ...baseData,
+        offenceData: {
+          mainOffence: { description: 'Burglary' },
+          additionalOffences: [],
+        },
+      })
+
+      expect(withDate).toContain('15/01/2026')
+      expect(withoutDate).not.toContain('15/01/2026')
+      expect(withoutDate).toContain('Burglary')
+    })
+
+    it('renders additional offence descriptions and dates, with an empty cell when a date is absent', () => {
+      const res = render({
+        ...baseData,
+        offenceData: {
+          mainOffence: { description: 'Burglary', date: '2026-01-15' },
+          additionalOffences: [
+            { description: 'Theft from a shop', date: '2026-02-10' },
+            { description: 'Common assault' },
+          ],
+        },
+      })
+
+      expect(res).toContain('Theft from a shop')
+      expect(res).toContain('10/02/2026')
+      expect(res).toContain('Common assault')
+    })
+
+    it('does not render "No additional offences" or extra rows when additionalOffences is empty', () => {
+      const res = render({
+        ...baseData,
+        offenceData: {
+          mainOffence: { description: 'Burglary', date: '2026-01-15' },
+          additionalOffences: [],
+        },
+      })
+
+      expect(res).not.toContain('No additional offences')
+    })
   })
 })
 
