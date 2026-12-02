@@ -159,6 +159,7 @@ export default class SharedController {
       }
     } catch (error) {
       const err = ensureError(error)
+      const environment = extractEnvironment()
 
       logger.warn(
         {
@@ -166,7 +167,10 @@ export default class SharedController {
           dependency: LogDependency.PreSentenceToDelius,
           page: this.templatePath,
           reportId,
-          err,
+          message: err.message,
+          statusCode: err.status,
+          errorName: err.name,
+          environment,
         },
         'Failed to fetch defendant details from Pre-Sentence to Delius API, using fallback'
       )
