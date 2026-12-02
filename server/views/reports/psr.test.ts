@@ -12,6 +12,26 @@ const mockConfig = {
   },
 }
 
+const baseData = {
+  name: 'Test Defendant',
+  dateOfBirth: new Date(1990, 0, 15),
+  ageInYears: 36,
+  address: {
+    buildingName: '',
+    addressNumber: '1',
+    streetName: 'Test Street',
+    town: 'Testtown',
+    district: 'Testshire',
+    county: 'Testland',
+    postcode: 'TE1 1ST',
+  },
+  offenceData: {
+    mainOffence: { subCategory: { description: 'Test main offence' }, date: '01/01/2026' },
+    additionalOffences: [],
+  },
+  sourcesOfInformationList: { predefined: [], custom: [] },
+}
+
 jest.mock('../../config', () => ({
   __esModule: true,
   default: mockConfig,
@@ -21,26 +41,6 @@ import nunjucksSetup from '../../utils/nunjucksSetup'
 
 describe('reports/psr.njk completed timestamp', () => {
   let env: nunjucks.Environment
-
-  const baseData = {
-    name: 'Test Defendant',
-    dateOfBirth: new Date(1990, 0, 15),
-    ageInYears: 36,
-    address: {
-      buildingName: '',
-      addressNumber: '1',
-      streetName: 'Test Street',
-      town: 'Testtown',
-      district: 'Testshire',
-      county: 'Testland',
-      postcode: 'TE1 1ST',
-    },
-    offenceData: {
-      mainOffence: { subCategory: { description: 'Test main offence' }, date: '01/01/2026' },
-      additionalOffences: [],
-    },
-    sourcesOfInformationList: { predefined: [], custom: [] },
-  }
 
   const render = (data: Record<string, unknown>) =>
     env.render('reports/psr.njk', {
@@ -122,5 +122,72 @@ describe('reports/psr.njk completed timestamp', () => {
     expect(renderSource(source, { ...baseData, reportSubmittedAt: null })).toBe(
       renderSource(baselineSource, { ...baseData, reportSubmittedAt: null })
     )
+  })
+})
+
+describe('reports/psr.njk sentencing proposal versions', () => {
+  let env: nunjucks.Environment
+
+  beforeEach(() => {
+    mockConfig.features.unlockedSigning = false
+    const app = express()
+    const configureSpy = jest.spyOn(nunjucks, 'configure')
+    nunjucksSetup(app, path)
+    env = configureSpy.mock.results[0].value as nunjucks.Environment
+    configureSpy.mockRestore()
+
+    const rootLoader = new nunjucks.FileSystemLoader(path.join(__dirname, '../../..')) as nunjucks.FileSystemLoader & {
+      cache: Record<string, unknown>
+    }
+    rootLoader.cache = {}
+    ;(env as unknown as { loaders: nunjucks.Loader[] }).loaders.push(rootLoader)
+  })
+
+  const render = (data: Record<string, unknown>) =>
+    env.render('reports/psr.njk', {
+      preSentenceUrl: 'https://example.com',
+      featureUnlockedSigning: mockConfig.features.unlockedSigning,
+      data,
+    })
+
+  it('shows alternative sentencing options for v1 reports', () => {
+    const res = render({
+      ...baseData,
+      sentencingProposalVersion: '1',
+      alternativeSentencingOptions: 'Some alternatives',
+    })
+
+    expect(res).toContain('Alternative sentencing options')
+    expect(res).toContain('Some alternatives')
+  })
+
+  it('hide alternative sentencing options for v2 reports', () => {
+    const res = render({
+      ...baseData,
+      sentencingProposalVersion: '2',
+    })
+
+    expect(res).not.toContain('Alternative sentencing options')
+    expect(res).not.toContain('Some alternatives')
+  })
+
+  it('show the v2 impact section only when a custodial sentence is possible', () => {
+    const v2 = {
+      ...baseData,
+      sentencingProposalVersion: '2',
+    }
+
+    const possibeCustodial = render({
+      ...v2,
+      custodialSentenceConsideration: 'possible',
+      custodialSentenceImpact: 'Some impact',
+    })
+    const nonCustodial = render({
+      ...v2,
+      custodialSentenceConsideration: 'not-threshold',
+    })
+
+    expect(possibeCustodial).toContain('Impact of a custodial sentence')
+    expect(nonCustodial).not.toContain('Impact of a custodial sentence')
   })
 })

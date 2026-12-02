@@ -16,6 +16,7 @@ interface Question {
 
 interface Page {
   name: string
+  schemaVersion?: string | null
   questions: Question[]
 }
 

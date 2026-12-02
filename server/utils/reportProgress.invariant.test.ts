@@ -9,6 +9,7 @@ const apiAvailable = (extras: Record<string, unknown> = {}) => ({
 })
 
 const availableSourcesOfInformation = [{ key: 'cps_summary', value: 'CPS summary', isCustom: false }]
+const v1Pages = [{ name: 'sentencing-proposal', schemaVersion: null }]
 
 describe('reportProgress invariant: Zod schemas and section completeness agree', () => {
   describe('offenceAnalysis', () => {
@@ -106,7 +107,8 @@ describe('reportProgress invariant: Zod schemas and section completeness agree',
     it('is Completed when consideration is "not-threshold"', () => {
       const progress = getReportProgress(
         apiAvailable({ ...baseSentencing, custodialSentenceConsideration: 'not-threshold' }),
-        availableSourcesOfInformation
+        availableSourcesOfInformation,
+        v1Pages
       )
       expect(progress.sentencingProposal.sentenceImpact).toBe(true)
     })

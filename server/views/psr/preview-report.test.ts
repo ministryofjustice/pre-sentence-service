@@ -169,3 +169,67 @@ describe('Review your progress sign task-list item label', () => {
     expect(res).not.toContain('Sign and lock your report')
   })
 })
+
+describe('Review your progress sentencing proposal items', () => {
+  let env: nunjucks.Environment
+
+  beforeEach(() => {
+    mockConfig.features.unlockedSigning = false
+    const app = express()
+    const configureSpy = jest.spyOn(nunjucks, 'configure')
+    nunjucksSetup(app, path)
+    env = configureSpy.mock.results[0].value as nunjucks.Environment
+    configureSpy.mockRestore()
+  })
+
+  const render = (sentencingStatus: Record<string, unknown>) =>
+    env.render('psr/preview-report.njk', {
+      reportId: '123',
+      reportPath: 'psr',
+      preSentenceType: 'Standard PSR',
+      pageName: 'review-progress',
+      csrfToken: 'test-token',
+      nonce: 'test-nonce',
+      riskOptions: [],
+      formValidation: { errors: {} },
+      featureUnlockedSigning: mockConfig.features.unlockedSigning,
+      data: {
+        ...reportViewData,
+        sectionStatuses: { ...reportViewData.sectionStatuses, sentencingProposal: sentencingStatus },
+      },
+    })
+
+  it('shows the correct status for sentencing proposal items for v1', () => {
+    const res = render({
+      status: 'Completed',
+      proposedSentence: true,
+      proposedSentenceRationale: true,
+      alternativeSentencingOptions: true,
+      sentenceImpact: true,
+    })
+    expect(res).toContain('Alternative sentencing options')
+    expect(res).toContain('Rationale for proposed sentence')
+    expect(res).toContain('Proposed sentence')
+    expect(res).toContain('Impact of custodial sentence')
+  })
+
+  it('shows the correct status for sentencing proposal items for v2', () => {
+    const res = render({
+      status: 'Completed',
+      schemaVersion: '2',
+      proposedSentence: true,
+      proposedSentenceRationale: true,
+      sentenceImpact: true,
+    })
+    expect(res).not.toContain('Alternative sentencing options')
+    expect(res).toContain('Explain your rationale for the proposed sentence')
+    expect(res).toContain('Enter the proposed sentence')
+    expect(res).toContain('Explain the impact of a custodial sentence (if relevant)')
+
+    const impact = res.indexOf('Explain the impact of a custodial sentence (if relevant)')
+    const rationale = res.indexOf('Explain your rationale for the proposed sentence')
+    const proposed = res.indexOf('Enter the proposed sentence')
+    expect(impact).toBeLessThan(rationale)
+    expect(rationale).toBeLessThan(proposed)
+  })
+})

@@ -16,6 +16,7 @@ import {
   getHeader,
   pdfOptions,
 } from '../utils/pdfFormat'
+import { schemaVersionOf } from '../utils/pageSchemaVersion'
 
 export interface PdfGenerationOptions {
   draft?: boolean
@@ -119,6 +120,7 @@ export default class PdfGenerationService {
       impactExplanation,
       offenceData,
       sourcesOfInformationList,
+      sentencingProposalVersion: schemaVersionOf(report.pages?.find(page => page.name === 'sentencing-proposal') ?? {}),
     }
 
     const { preSentenceUrl } = config.apis.gotenberg
