@@ -7,8 +7,6 @@ import type { DefendantDetails, OffenceDetails } from '../@types/preSentenceToDe
 import config from '../config'
 import logger from '../../logger'
 import { extractEnvironment, LogDependency, LogEvent, LogHttpMethod } from '../utils/logging'
-import sanitise from '../sanitisedError'
-import { HttpError } from 'http-errors'
 import { ensureError } from '../utils/errorHandling'
 
 export interface IContextAddress {
