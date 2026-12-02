@@ -53,7 +53,7 @@ describe('offence-analysis.njk', () => {
     const res = render({ offencesAvailable: true, offencesData: { mainOffence: { description: 'Theft' } } })
 
     expect(res).toContain(
-      'You can edit offences in this PSR, but your changes will not be shown in nDelius. Any further changes to offences in nDelius will not be shown in this report.'
+      'You can edit offences in this PSR but your changes will not be shown in NDelius. Any further changes to offences in NDelius will not be shown in this report.'
     )
     expect(res).not.toContain('go to NDelius to update it')
   })
@@ -134,8 +134,13 @@ describe('offence-analysis.njk', () => {
     const res = render({ offencesAvailable: true, offencesData: { mainOffence: { description: 'Theft' } } })
 
     expect(res).toContain('govuk-details')
+    expect(res).toContain(
+      'Identify patterns in previous offending, factors linked to this behaviour and protective factors which could explain gaps in offending. Highlight any previous responses to supervision, considering levels of compliance and reasons for this, such as relevant lived experience.'
+    )
     expect(res).toContain('Help if the defendant has no previous offending behaviour or experience of supervision')
-    expect(res).toContain('briefly explain why this does not apply')
+    expect(res).toContain(
+      'Where the defendant has no previous convictions or indicators of offending behaviour you should briefly set this out but you do not need to provide any analysis.'
+    )
   })
 
   it('places the details component within the previous offending behaviour section', () => {
