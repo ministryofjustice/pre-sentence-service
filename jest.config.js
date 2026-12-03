@@ -1,0 +1,37 @@
+module.exports = {
+  preset: 'ts-jest',
+  transform: {
+    '^.+\\.[tj]sx?$': [
+      'ts-jest',
+      {
+        isolatedModules: true,
+        tsconfig: {
+          allowJs: true,
+        },
+      },
+    ],
+  },
+  collectCoverageFrom: ['server/**/*.{ts,js,jsx,mjs}'],
+  testMatch: [
+    '<rootDir>/(server|job)/**/?(*.)(cy|test).{ts,js,jsx,mjs}',
+    '<rootDir>/assets/js/**/?(*.)(test).{ts,js,mjs}',
+  ],
+  testEnvironment: 'node',
+  reporters: [
+    'default',
+    [
+      'jest-junit',
+      {
+        outputDirectory: 'test_results/jest/',
+      },
+    ],
+    [
+      './node_modules/jest-html-reporter',
+      {
+        outputPath: 'test_results/unit-test-reports.html',
+      },
+    ],
+  ],
+  moduleFileExtensions: ['web.js', 'js', 'json', 'node', 'ts'],
+  setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
+}
