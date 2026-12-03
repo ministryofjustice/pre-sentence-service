@@ -1,4 +1,5 @@
-import { Router } from 'express'
+import { Router, Request } from 'express'
+import { telemetryMiddleware } from '@ministryofjustice/hmpps-azure-telemetry'
 import { csrfSynchronisedProtection } from '../utils/csrf'
 
 import auth from '../authentication/auth'
@@ -41,6 +42,15 @@ export default function standardRouter(userService: UserService): Router {
     router.use(authorisationMiddleware())
     router.use(auth.authenticationMiddleware(tokenVerifier))
     router.use(csrfSynchronisedProtection)
+
+    // Telemetry enrichment - adds user metadata; userUuid (auto) and authSource, to spans
+    router.use(
+      telemetryMiddleware.addUserMetadataToTelemetry({
+        getAttributes: (req: Request) => ({
+          authSource: req.user?.authSource,
+        }),
+      })
+    )
   }
 
   router.use((req, res, next) => {
