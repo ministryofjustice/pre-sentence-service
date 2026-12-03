@@ -1,4 +1,4 @@
-import { PROPOSED_SENTENCE_MAX } from '../utils/validation'
+import { LONG_TEXT_MAX, PROPOSED_SENTENCE_MAX } from '../utils/validation'
 import {
   isProposedSentenceComplete,
   isProposedSentenceRationaleComplete,
@@ -63,6 +63,26 @@ describe('sentencingProposalModelV2', () => {
       })
 
       expect(errors.custodialSentenceImpact).toBeUndefined()
+    })
+
+    it('does not validate impact length when a custodial sentence is not possible', () => {
+      const errors = errorsFor({
+        ...validBase,
+        custodialSentenceConsideration: 'not-threshold',
+        custodialSentenceImpact: 'a'.repeat(LONG_TEXT_MAX + 1),
+      })
+
+      expect(errors.custodialSentenceImpact).toBeUndefined()
+    })
+
+    it('rejects impact over 20,000 characters when a custodial sentence is possible', () => {
+      const errors = errorsFor({
+        ...validBase,
+        custodialSentenceConsideration: 'possible',
+        custodialSentenceImpact: 'a'.repeat(LONG_TEXT_MAX + 1),
+      })
+
+      expect(errors.custodialSentenceImpact).toBe('Impact of a custodial sentence must be 20,000 characters or less')
     })
 
     it('does not keep an alternative sentence optional value', () => {
