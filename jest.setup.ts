@@ -19,8 +19,6 @@ import { NextFunction, Request, Response } from 'express'
 // to function normally in the actual application.
 jest.mock('@ministryofjustice/hmpps-azure-telemetry', () => ({
   telemetryMiddleware: {
-    addUserMetadataToTelemetry: jest.fn(
-      () => (req: Request, res: Response, next: NextFunction) => next()
-    ),
+    addUserMetadataToTelemetry: jest.fn(() => (req: Request, res: Response, next: NextFunction) => next()),
   },
 }))
