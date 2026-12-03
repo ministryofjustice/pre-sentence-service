@@ -33,5 +33,5 @@ module.exports = {
     ],
   ],
   moduleFileExtensions: ['web.js', 'js', 'json', 'node', 'ts'],
-  setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
+  setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
 }
