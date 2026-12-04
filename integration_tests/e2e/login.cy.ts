@@ -39,6 +39,7 @@ context('SignIn', () => {
 
     cy.readFile('assets/stylesheets/application.css').should(css => {
       expect(css).to.include('#user-block a[data-qa=signOut]:hover')
+      expect(css).to.include('#user-block a[data-qa=signOut]:focus')
       expect(css).to.include('background-color:#fd0')
       expect(css).to.include('color:#0b0c0c')
     })

@@ -71,7 +71,8 @@
     color: govuk-colour("white");
     padding: 3px 8px;
 
-    &:hover {
+    &:hover,
+    &:focus {
       background-color: govuk-colour("yellow");
       color: govuk-colour("black");
     }
@@ -80,7 +81,8 @@
       color: govuk-colour("white");
     }
 
-    &:visited:hover {
+    &:visited:hover,
+    &:visited:focus {
       color: govuk-colour("black");
     }
   }
