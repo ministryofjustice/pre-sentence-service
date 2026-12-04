@@ -5,6 +5,7 @@ import { ReportOffences } from '../@types/reportOffences'
 
 export interface IReportPage {
   name: string
+  schemaVersion?: string | null
   questions: Array<{
     id: number
     value: string
@@ -178,7 +179,7 @@ export default class ReportDetailsService {
     const existingPageIndex = pages.findIndex(page => page.name === pageName)
 
     if (existingPageIndex >= 0) {
-      pages[existingPageIndex] = pageData
+      pages[existingPageIndex] = { ...pageData, schemaVersion: pages[existingPageIndex].schemaVersion ?? null }
     } else {
       pages.push(pageData)
     }

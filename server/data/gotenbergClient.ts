@@ -1,6 +1,14 @@
 import superagent from 'superagent'
 import logger from '../../logger'
-import { LogDependency, LogEvent, LogOperation, LogHttpMethod } from '../utils/logging'
+import {
+  LogDependency,
+  LogEvent,
+  LogOperation,
+  LogHttpMethod,
+  classifyError,
+  extractEnvironment,
+} from '../utils/logging'
+import { ensureError } from '../utils/errorHandling'
 
 export type PdfOptions = {
   headerHtml?: string
@@ -43,18 +51,21 @@ export default class GotenbergClient {
       // Execute the POST to the Gotenberg container
       const response = await request
       return response.body
-    } catch (err) {
+    } catch (error) {
+      const err = ensureError(error)
+      const errorType = classifyError(err)
+      const environment = extractEnvironment()
+
       logger.error(
         {
           event: LogEvent.DependencyFailed,
           dependency: LogDependency.Gotenberg,
           operation: LogOperation.RenderPdf,
           httpMethod: LogHttpMethod.Post,
-          errorName: err instanceof Error ? err.name : undefined,
-          statusCode:
-            err !== null && typeof err === 'object' && 'status' in err && typeof err.status === 'number'
-              ? err.status
-              : undefined,
+          errorName: err.name,
+          statusCode: err.status,
+          errorType,
+          environment,
         },
         'Failed to generate PDF using Gotenberg'
       )

@@ -14,6 +14,8 @@ import { ReportStatus } from '../../repositories/entities/reportDetails'
 import { getReportProgress, areReviewSectionsComplete } from '../../utils/reportProgress'
 import { htmlToPlainText } from '../../utils/htmlToPlainText'
 import { normalizeSourcesToArray } from '../../schemas/sources-of-information'
+import { extractEnvironment, LogDependency, LogEvent } from '../../utils/logging'
+import { ensureError } from '../../utils/errorHandling'
 
 enum RiskLevel {
   Low = 'low',
@@ -120,7 +122,7 @@ export default class SharedController {
       templateValues.addedSourcesOfInformation = sources.filter(source => source.isCustom)
     }
 
-    res.render(`${this.path}/${this.templatePath}`, { ...templateValues, pageName: this.templatePath })
+    res.render(`${this.path}/${this.getViewName()}`, { ...templateValues, pageName: this.templatePath })
   }
 
   private checkInclusionExclusion = async (_crn: string, _user: string): Promise<InclusionExclusion> => {
@@ -156,7 +158,23 @@ export default class SharedController {
         apiDefendantDetailsAvailable: true,
       }
     } catch (error) {
-      logger.warn({ reportId, error }, 'Failed to fetch defendant details from Pre-Sentence to Delius API')
+      const err = ensureError(error)
+      const environment = extractEnvironment()
+
+      logger.warn(
+        {
+          event: LogEvent.DependencyFailed,
+          dependency: LogDependency.PreSentenceToDelius,
+          page: this.templatePath,
+          reportId,
+          message: err.message,
+          statusCode: err.status,
+          errorName: err.name,
+          environment,
+        },
+        'Failed to fetch defendant details from Pre-Sentence to Delius API, using fallback'
+      )
+
       this.data = { ...this.data, crn, apiDefendantDetailsAvailable: false }
     }
   }
@@ -258,7 +276,7 @@ export default class SharedController {
         ...this.report,
         ...this.data,
       }
-      const reportProgress = getReportProgress(data, sourcesOfInformation)
+      const reportProgress = getReportProgress(data, sourcesOfInformation, this.report?.pages)
       this.renderTemplate(res, {
         ...this.templateValues,
         reportId: reportIdParam,
@@ -342,7 +360,7 @@ export default class SharedController {
     let actionValidation: ValidatedForm<z.infer<typeof this.model>> | undefined
 
     if (isSourceAction(action)) {
-      actionValidation = validateForm(req.body, this.model)
+      actionValidation = this.orderErrors(validateForm(req.body, this.getModel()))
 
       if (actionValidation.isValid) {
         const actionErrors = await this.validateAction(req)
@@ -362,7 +380,7 @@ export default class SharedController {
     }
 
     const validatedForm: ValidatedForm<z.infer<typeof this.model>> =
-      actionValidation ?? validateForm(req.body, this.model)
+      actionValidation ?? this.orderErrors(validateForm(req.body, this.getModel()))
 
     if (validatedForm.isValid || redirectPath) {
       if (this.templatePath === 'sources-of-information') {
@@ -381,6 +399,21 @@ export default class SharedController {
       }
       res.redirect(`/${this.path}/${reportIdParam}/${redirectPath || this.redirectPath}`)
     } else {
+      const environment = extractEnvironment()
+
+      logger.warn(
+        {
+          event: LogEvent.ValidationFailed,
+          page: this.templatePath,
+          reportId,
+          reportStatus: this.report?.status,
+          errorCount: Object.keys(validatedForm.errors ?? {}).length,
+          fieldErrors: validatedForm.errors,
+          environment,
+        },
+        'Form validation failed'
+      )
+
       if (this.templatePath !== 'sources-of-information') {
         await this.persistOnInvalid(req, reportId, username)
       }
@@ -426,14 +459,23 @@ export default class SharedController {
 
     const result = await this.reportService.persistPartialFieldValues(reportId, body, this.templatePath, dropKeys)
 
+    const environment = extractEnvironment()
+
     logger.info(
-      { reportId, pageName: this.templatePath, persisted: result.persisted, dropped: result.dropped },
-      'persisted partial field values after validation failure'
+      {
+        event: LogEvent.ValidationFailed,
+        page: this.templatePath,
+        reportId,
+        persisted: result.persisted,
+        dropped: result.dropped,
+        environment,
+      },
+      'Persisted partial fields after validation failure'
     )
   }
 
   private structurallyInvalidFields = (body: Record<string, unknown>): string[] => {
-    const result = this.model.safeParse(body)
+    const result = this.getModel().safeParse(body)
     if (result.success) return []
 
     const drop = new Set<string>()
@@ -449,5 +491,17 @@ export default class SharedController {
 
   protected async validateAction(_req: Request): Promise<Record<string, string> | undefined> {
     return undefined
+  }
+
+  protected getModel(): typeof this.model {
+    return this.model
+  }
+
+  protected getViewName(): string {
+    return this.templatePath
+  }
+
+  protected orderErrors<T>(form: T): T {
+    return form
   }
 }

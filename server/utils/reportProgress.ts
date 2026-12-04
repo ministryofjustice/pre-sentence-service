@@ -7,9 +7,15 @@ import {
   isAlternativeSentencingOptionsComplete,
   isSentenceImpactComplete,
 } from '../schemas/sentencing-proposal'
+import {
+  isProposedSentenceComplete as isProposedSentenceCompleteV2,
+  isProposedSentenceRationaleComplete as isProposedSentenceRationaleCompleteV2,
+  isSentenceImpactComplete as isSentenceImpactCompleteV2,
+} from '../schemas/sentencing-proposal-v2'
 import { isSourcesOfInformationComplete } from '../schemas/sources-of-information'
 import { isSignedByComplete, isProfessionalStatusComplete } from '../schemas/sign-your-report'
 import { SourceOfInformation } from './sourcesOfInformationHelpers'
+import { pageVersion } from './pageSchemaVersion'
 
 export type CompletionStatus = 'Completed' | 'Incomplete'
 
@@ -41,8 +47,9 @@ export interface ReportProgress {
     status: CompletionStatus
     proposedSentence: boolean
     proposedSentenceRationale: boolean
-    alternativeSentencingOptions: boolean
+    alternativeSentencingOptions?: boolean
     sentenceImpact: boolean
+    schemaVersion?: string | null
   }
   sourcesOfInformation: {
     status: CompletionStatus
@@ -93,7 +100,8 @@ const getStatus = (isComplete: boolean): CompletionStatus => (isComplete ? 'Comp
 
 export const getReportProgress = (
   data: ReportData,
-  availableSourcesOfInformation: SourceOfInformation[]
+  availableSourcesOfInformation: SourceOfInformation[],
+  pages: Array<{ name: string; schemaVersion?: string | null }> = []
 ): ReportProgress => {
   const apiDefendantAvailable = data.apiDefendantDetailsAvailable === true
   const defendantDetails = {
@@ -125,12 +133,21 @@ export const getReportProgress = (
     riskAndHarmFactors: isRiskAndHarmFactorsComplete(data),
   }
 
-  const sentencingProposal = {
-    proposedSentence: isProposedSentenceComplete(data),
-    proposedSentenceRationale: isProposedSentenceRationaleComplete(data),
-    alternativeSentencingOptions: isAlternativeSentencingOptionsComplete(data),
-    sentenceImpact: isSentenceImpactComplete(data),
-  }
+  const sentencingVersion = pageVersion(pages, 'sentencing-proposal')
+  const isSentencingProposalV2 = sentencingVersion === '2'
+
+  const sentencingProposal = isSentencingProposalV2
+    ? {
+        proposedSentence: isProposedSentenceCompleteV2(data),
+        proposedSentenceRationale: isProposedSentenceRationaleCompleteV2(data),
+        sentenceImpact: isSentenceImpactCompleteV2(data),
+      }
+    : {
+        proposedSentence: isProposedSentenceComplete(data),
+        proposedSentenceRationale: isProposedSentenceRationaleComplete(data),
+        alternativeSentencingOptions: isAlternativeSentencingOptionsComplete(data),
+        sentenceImpact: isSentenceImpactComplete(data),
+      }
 
   const sourcesOfInformation = {
     sources: isSourcesOfInformationComplete(data, availableSourcesOfInformation),
@@ -161,6 +178,7 @@ export const getReportProgress = (
     sentencingProposal: {
       ...sentencingProposal,
       status: getStatus(Object.values(sentencingProposal).every(Boolean)),
+      schemaVersion: sentencingVersion,
     },
     sourcesOfInformation: {
       ...sourcesOfInformation,
