@@ -66,6 +66,25 @@
     color: white;
   }
 
+  a[data-qa='signOut'] {
+    background-color: transparent;
+    color: govuk-colour("white");
+    padding: 3px 8px;
+
+    &:hover {
+      background-color: govuk-colour("yellow");
+      color: govuk-colour("black");
+    }
+
+    &:visited {
+      color: govuk-colour("white");
+    }
+
+    &:visited:hover {
+      color: govuk-colour("black");
+    }
+  }
+
   div {
     height: 100%;
     padding: 0 15px;

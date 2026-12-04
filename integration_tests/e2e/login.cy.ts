@@ -27,4 +27,20 @@ context('SignIn', () => {
     indexPage.signOut().click()
     Page.verifyOnPage(AuthSignInPage)
   })
+
+  it('Sign out link has the expected styles', () => {
+    cy.signIn()
+    const indexPage = Page.verifyOnPage(IndexPage)
+
+    indexPage
+      .signOut()
+      .should('have.css', 'color', 'rgb(255, 255, 255)')
+      .should('have.css', 'background-color', 'rgba(0, 0, 0, 0)')
+
+    cy.readFile('assets/stylesheets/application.css').should(css => {
+      expect(css).to.include('#user-block a[data-qa=signOut]:hover')
+      expect(css).to.include('background-color:#fd0')
+      expect(css).to.include('color:#0b0c0c')
+    })
+  })
 })
