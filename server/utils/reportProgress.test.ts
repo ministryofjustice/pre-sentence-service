@@ -2,6 +2,7 @@ import { areReviewSectionsComplete, getReportProgress, hasContent } from './repo
 
 describe('reportProgress', () => {
   const availableSourcesOfInformation = [{ key: 'cps_summary', value: 'CPS summary', isCustom: false }]
+  const v1Pages = [{ name: 'sentencing-proposal', schemaVersion: null }]
 
   describe('hasContent', () => {
     it('returns false for empty rich text', () => {
@@ -39,7 +40,8 @@ describe('reportProgress', () => {
         signReportName: 'Officer Name',
         professionalStatus: 'probation service officer',
       },
-      availableSourcesOfInformation
+      availableSourcesOfInformation,
+      v1Pages
     )
 
     expect(progress.defendantDetails.status).toBe('Completed')
@@ -93,7 +95,8 @@ describe('reportProgress', () => {
         alternativeSentencingOptions: 'Alternatives',
         custodialSentenceConsideration: 'not-threshold',
       },
-      availableSourcesOfInformation
+      availableSourcesOfInformation,
+      v1Pages
     )
 
     expect(progress.sentencingProposal.sentenceImpact).toBe(true)

@@ -96,16 +96,23 @@
 
     <p class="govuk-body-s keep-newlines">{{ data.proposedSentenceRationale }}</p>
 
-    <h3 class="govuk-heading-s">Alternative sentencing options</h3>
+    {% if data.sentencingProposalVersion == '2' %}
+        {% if data.custodialSentenceConsideration === 'possible' %}
+            <h3 class="govuk-heading-s">Impact of a custodial sentence</h3>
+            <p class="govuk-body-s keep-newlines"> {{ data.custodialSentenceImpact }}</p>
+        {% endif %}
+    {% else %}
+        <h3 class="govuk-heading-s">Alternative sentencing options</h3>
 
-    <p class="govuk-body-s keep-newlines">{{ data.alternativeSentencingOptions }}</p>
+        <p class="govuk-body-s keep-newlines">{{ data.alternativeSentencingOptions }}</p>
 
-    <h3 class="govuk-heading-s">Impact of a custodial sentence</h3>
+        <h3 class="govuk-heading-s">Impact of a custodial sentence</h3>
 
-    <p class="govuk-body-s keep-newlines">{{ data.impactExplanation }}</p>
+        <p class="govuk-body-s keep-newlines">{{ data.impactExplanation }}</p>
 
-    {% if data.custodialSentenceConsideration === 'possible' %}
-        <p class="govuk-body-s keep-newlines"> {{ data.custodialSentenceImpact }}</p>
+        {% if data.custodialSentenceConsideration === 'possible' %}
+            <p class="govuk-body-s keep-newlines"> {{ data.custodialSentenceImpact }}</p>
+        {% endif %}
     {% endif %}
 
     <hr class="govuk-section-break govuk-section-break--xl govuk-section-break--visible">
