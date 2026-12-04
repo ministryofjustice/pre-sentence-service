@@ -71,7 +71,7 @@ describe('handleSignInCallbackResult', () => {
 
   it('logs the user in and redirects to the stored returnTo on success', () => {
     req.session.returnTo = '/report/123/proposal'
-    const user = { username: 'a-user' } as Express.User
+    const user = { userUuid: '11111111-1111-1111-1111-111111111111', authSource: 'delius' } as Express.User
 
     handleSignInCallbackResult(req, res, next)(null, user)
 
@@ -81,7 +81,7 @@ describe('handleSignInCallbackResult', () => {
 
   it('clears any retry flag on successful sign-in', () => {
     req.session.authRetry = true
-    const user = { username: 'a-user' } as Express.User
+    const user = { userUuid: '11111111-1111-1111-1111-111111111111', authSource: 'delius' } as Express.User
 
     handleSignInCallbackResult(req, res, next)(null, user)
 
