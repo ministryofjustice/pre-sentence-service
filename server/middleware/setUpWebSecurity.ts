@@ -12,7 +12,7 @@ export default function setUpWebSecurity(): Router {
   const ssSources = config.features.smartSurvey
     ? ['embed.smartsurvey.io', '*.smartsurvey.io', '*.smartsurvey.co.uk']
     : []
-  const ssStyleHashes = config.features.smartSurvey ? ["'sha256-fPBTCSndKQxWSUpU6A4z70gy4rG8mdMa52QT9ig6z5g='"] : []
+  const ssStyleHashes = config.features.smartSurvey ? ["'sha256-zVz/UTsO9ClSTEmrYnH6iPML/CpvgjPDGSw3j9jbPSA='"] : []
   const ssStyleSources = config.features.smartSurvey ? ['fonts.googleapis.com'] : []
   const ssFontSources = config.features.smartSurvey ? ['fonts.gstatic.com'] : []
 
