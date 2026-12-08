@@ -1,7 +1,7 @@
 {% extends "../partials/layout.njk" %}
 
 {% set currentPage = 'Report completed' if data.reportCompleted else 'Draft report saved' %}
-{% set pageTitle = preSentenceType + " - " + currentPage %}
+{% set pageTitle = currentPage + " - " + preSentenceType %}
 
 {% block content %}
 
