@@ -39,11 +39,13 @@
     href: '/psr/' + reportId + '/preview-report',
     active: currentPage === 'Review your progress'
   },
-  {
-    text: signJourneyLabel,
-    href: '/psr/' + reportId + '/sign-your-report',
-    active: currentPage === signJourneyLabel
-  } if data.reviewSectionsComplete
+  {% if data.reviewSectionsComplete %}
+    {% set navItems = navItems + [{
+      text: signJourneyLabel,
+      href: '/psr/' + reportId + '/sign-your-report',
+      active: currentPage === signJourneyLabel
+    }] %}
+  {% endif %}
 ] %}
 
 
