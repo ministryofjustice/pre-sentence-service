@@ -144,7 +144,7 @@ describe('reports/psr.njk completed timestamp', () => {
       expect(res).toContain('15/01/2026')
     })
 
-    it('renders an empty date cell when the main offence has no date', () => {
+    it('omits the date separator when the main offence has no date', () => {
       const withDate = render({
         ...baseData,
         offenceData: {
@@ -162,10 +162,10 @@ describe('reports/psr.njk completed timestamp', () => {
 
       expect(withDate).toContain('15/01/2026')
       expect(withoutDate).not.toContain('15/01/2026')
-      expect(withoutDate).toContain('Burglary')
+      expect(withoutDate).toContain('>Burglary</p>')
     })
 
-    it('renders additional offence descriptions and dates, with an empty cell when a date is absent', () => {
+    it('renders additional offence descriptions and dates without a separate date column', () => {
       const res = render({
         ...baseData,
         offenceData: {
@@ -177,12 +177,13 @@ describe('reports/psr.njk completed timestamp', () => {
         },
       })
 
-      expect(res).toContain('Theft from a shop')
-      expect(res).toContain('10/02/2026')
-      expect(res).toContain('Common assault')
+      expect(res).toContain('Theft from a shop - 10/02/2026</p>')
+      expect(res).toContain('>Common assault</p>')
+      expect(res).not.toContain('Date of offence')
+      expect(res).not.toContain('<table')
     })
 
-    it('does not render "No additional offences" or extra rows when additionalOffences is empty', () => {
+    it('omits the additional offences heading when there are no additional offences', () => {
       const res = render({
         ...baseData,
         offenceData: {
@@ -192,6 +193,24 @@ describe('reports/psr.njk completed timestamp', () => {
       })
 
       expect(res).not.toContain('No additional offences')
+      expect(res).not.toContain('Additional offences')
+    })
+
+    it('uses the required heading hierarchy and preserves multiline freeform text', () => {
+      const res = render({
+        ...baseData,
+        offenceData: {
+          mainOffence: { description: 'First line\n  Second line <edited>', date: '2026-09-08' },
+          additionalOffences: [{ description: 'Additional line one\nAdditional line two' }],
+        },
+      })
+
+      expect(res).toMatch(/<h2[^>]*>Offence analysis<\/h2>\s*<h3[^>]*>Offences under consideration<\/h3>/)
+      expect(res).toMatch(/<h4[^>]*>Main offence<\/h4>/)
+      expect(res).toContain('First line\n  Second line &lt;edited&gt; - 08/09/2026</p>')
+      expect(res).toMatch(/<h4[^>]*>Additional offences<\/h4>/)
+      expect(res).toContain('Additional line one\nAdditional line two</p>')
+      expect(res).toMatch(/class="govuk-body-s pdf-offence-text"/)
     })
   })
 })
