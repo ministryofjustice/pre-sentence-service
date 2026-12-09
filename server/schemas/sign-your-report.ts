@@ -4,7 +4,7 @@ export const signYourReportModel = z.object({
   signReportName: z.string().min(1, 'You must sign your report before you submit'),
   professionalStatus: z.preprocess(
     val => val ?? '',
-    z.enum(['registered probation officer', 'registered probation service officer', 'probation service officer'], {
+    z.enum(['registered probation officer', 'registered probation services officer', 'probation services officer'], {
       error: 'Select your professional status',
     })
   ),
