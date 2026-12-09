@@ -22,23 +22,13 @@
 
     {% if data.offencesAvailable and data.offencesData %}
       {% set mainOffenceHtml %}
-        {{ data.offencesData.mainOffence.description }}
-        {% if data.offencesData.mainOffence.date %}
-          <br>
-          <span class="govuk-hint">{{ data.offencesData.mainOffence.date }}</span>
-        {% endif %}
+        {{ data.offencesData.mainOffence.description }}{% if data.offencesData.mainOffence.date %} - {{ data.offencesData.mainOffence.date }}{% endif %}
       {% endset %}
 
       {% set additionalOffencesHtml %}
         {% if data.offencesData.additionalOffences.length %}
           {% for offence in data.offencesData.additionalOffences %}
-            <p class="govuk-body{% if not loop.last %} govuk-!-margin-bottom-2{% endif %}">
-              {{ offence.description }}
-              {% if offence.date %}
-                <br>
-                <span class="govuk-hint">{{ offence.date }}</span>
-              {% endif %}
-            </p>
+            <p class="govuk-body{% if not loop.last %} govuk-!-margin-bottom-2{% endif %}">{{ offence.description }}{% if offence.date %} - {{ offence.date }}{% endif %}</p>
           {% endfor %}
         {% else %}
           No additional offences

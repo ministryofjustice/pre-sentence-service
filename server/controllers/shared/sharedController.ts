@@ -423,6 +423,7 @@ export default class SharedController {
         sourcesOfInformation = await this.reportService.getSourcesOfInformation(reportId)
       }
       await this.fetchDefendantDetails(reportIdParam)
+      await this.beforeRender(req, res)
       const latestReport = await this.reportService.getReportById(reportId)
       this.renderTemplate(res, {
         ...this.templateValues,
