@@ -42,11 +42,11 @@
 ] %}
 
 {% if data.reviewSectionsComplete %}
-  {% set navItems = navItems + [{
+  {% set navItems = navItems.concat([{
     text: signJourneyLabel,
     href: '/psr/' + reportId + '/sign-your-report',
     active: currentPage === signJourneyLabel
-  }] %}
+  }]) %}
 {% endif %}
 
 {% block sideNavigation %}
