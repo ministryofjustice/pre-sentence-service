@@ -91,6 +91,34 @@ describe('offence-analysis.njk', () => {
     expect(damageIndex).toBeGreaterThan(theftIndex)
   })
 
+  it('renders each offence as "description - date" on a single line without hint styling', () => {
+    const res = render({
+      offencesAvailable: true,
+      offencesData: {
+        mainOffence: { description: 'Burglary', date: '01/01/2024' },
+        additionalOffences: [{ description: 'Theft', date: '02/01/2024' }, { description: 'Criminal damage' }],
+      },
+    })
+
+    expect(res).toMatch(/Burglary - 01\/01\/2024/)
+    expect(res).toMatch(/Theft - 02\/01\/2024/)
+    expect(res).not.toContain('<span class="govuk-hint">01/01/2024</span>')
+    expect(res).not.toContain('<span class="govuk-hint">02/01/2024</span>')
+  })
+
+  it('renders an offence without a date as the description alone', () => {
+    const res = render({
+      offencesAvailable: true,
+      offencesData: {
+        mainOffence: { description: 'Burglary' },
+        additionalOffences: [],
+      },
+    })
+
+    expect(res).toMatch(/Burglary\s*</)
+    expect(res).not.toContain('Burglary -')
+  })
+
   it('renders "No additional offences" when there are no additional offences', () => {
     const res = render({
       offencesAvailable: true,
