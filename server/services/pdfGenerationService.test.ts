@@ -51,6 +51,19 @@ const legacyReport = {
   })),
 } as ReportDetails
 
+const withSentencingPage = (schemaVersion?: string | null) =>
+  ({
+    ...report,
+    pages: [
+      ...report.pages!,
+      {
+        name: 'sentencing-proposal',
+        schemaVersion: schemaVersion,
+        questions: [],
+      },
+    ],
+  }) as unknown as ReportDetails
+
 const preSentenceToDeliusService = {
   getDefendantDetails: jest.fn().mockResolvedValue({
     name: { forename: 'Test', surname: 'Defendant' },
@@ -177,4 +190,28 @@ describe('PdfGenerationService', () => {
       config.dev.fakeAdditionalOffences = originalFakeAdditionalOffences
     }
   })
+
+  it.each([
+    ['an old sentencing page with no version', withSentencingPage(undefined), '1'],
+    ['sentencing page with null version', withSentencingPage(null), '1'],
+    ['sentencing page with version 1', withSentencingPage('1'), '1'],
+    ['sentencing page with version 2', withSentencingPage('2'), '2'],
+    ['report with no sentencing page', report, '1'],
+  ])(
+    'passes the correct sentencingProposalVersion for %s',
+    async (_desc, reportWithSentencingPage, expectedVersion) => {
+      const renderPDF = jest.fn()
+      const res = { renderPDF } as unknown as Response
+      const service = new PdfGenerationService(preSentenceToDeliusService, sourcesOfInformationService)
+      await service.generatePdf(reportWithSentencingPage, res)
+
+      expect(renderPDF).toHaveBeenCalledWith(
+        'reports/psr',
+        expect.objectContaining({
+          data: expect.objectContaining({ sentencingProposalVersion: expectedVersion }),
+        }),
+        expect.anything()
+      )
+    }
+  )
 })

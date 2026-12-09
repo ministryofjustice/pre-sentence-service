@@ -20,9 +20,9 @@ declare module 'express-session' {
 export declare global {
   namespace Express {
     interface User {
-      username: string
       token: string
       authSource: string
+      userUuid: string
     }
 
     interface Request {

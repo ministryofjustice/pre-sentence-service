@@ -24,6 +24,39 @@
   %}
 {% endif %}
 
+{% set sentencingItems = [] %}
+{% set isProposedSentenceV2 = progress.sentencingProposal.schemaVersion == '2' %}
+
+{% set proposedSentence = {
+  text: "Enter the proposed sentence" if isProposedSentenceV2 else "Proposed sentence",
+  href: "/" + reportPath + "/" + reportId + "/sentencing-proposal#proposed-sentence" ,
+  state: "Completed" if progress.sentencingProposal.proposedSentence else "Incomplete"
+} %}
+
+{% set proposedSentenceRationale ={
+  text: "Explain your rationale for the proposed sentence" if isProposedSentenceV2 else "Rationale for proposed sentence",
+  href: "/" + reportPath + "/" + reportId + "/sentencing-proposal#proposed-sentence-rationale",
+  state: "Completed" if progress.sentencingProposal.proposedSentenceRationale else "Incomplete"
+} %}
+
+{% set alternativeSentencingOptions = {
+  text: "Alternative sentencing options",
+  href: "/" + reportPath + "/" + reportId + "/sentencing-proposal#alternative-sentencing-options",
+  state: "Completed" if progress.sentencingProposal.alternativeSentencingOptions else "Incomplete"
+} %}
+
+{% set sentenceImpact = {
+  text: "Explain the impact of a custodial sentence (if relevant)" if isProposedSentenceV2 else "Impact of custodial sentence",
+  href: "/" + reportPath + "/" + reportId + "/sentencing-proposal#custodial-sentence-consideration",
+  state: "Completed" if progress.sentencingProposal.sentenceImpact else "Incomplete"
+} %}
+
+{% if isProposedSentenceV2 %}
+  {% set sentencingItems = [sentenceImpact, proposedSentenceRationale, proposedSentence] %}
+{% else %}
+  {% set sentencingItems = [proposedSentence, proposedSentenceRationale, alternativeSentencingOptions, sentenceImpact] %}
+{% endif %}
+
 {% block reportForm %}
   <div class="govuk-!-margin-bottom-7">
     <h1 class="govuk-heading-xl govuk-!-margin-bottom-4">{{ currentPage }}</h1>
@@ -84,7 +117,7 @@
           },
           items: [
             {
-              text: "Defendant behaviour and lifestyle assessment",
+              text: "Assess the defendant's behaviour and lifestyle",
               href: "/" + reportPath + "/" + reportId + "/defendant-behaviour",
               state: "Completed" if progress.defendantBehaviour.assessment else "Incomplete"
             }
@@ -118,28 +151,7 @@
             text: "Sentencing proposal",
             classes: "govuk-heading-l govuk-!-margin-bottom-3"
           },
-          items: [
-            {
-              text: "Proposed sentence",
-              href: "/" + reportPath + "/" + reportId + "/sentencing-proposal#proposed-sentence",
-              state: "Completed" if progress.sentencingProposal.proposedSentence else "Incomplete"
-            },
-            {
-              text: "Rationale for proposed sentence",
-              href: "/" + reportPath + "/" + reportId + "/sentencing-proposal#proposed-sentence-rationale",
-              state: "Completed" if progress.sentencingProposal.proposedSentenceRationale else "Incomplete"
-            },
-            {
-              text: "Alternative sentencing options",
-              href: "/" + reportPath + "/" + reportId + "/sentencing-proposal#alternative-sentencing-options",
-              state: "Completed" if progress.sentencingProposal.alternativeSentencingOptions else "Incomplete"
-            },
-            {
-              text: "Impact of custodial sentence",
-              href: "/" + reportPath + "/" + reportId + "/sentencing-proposal#custodial-sentence-consideration",
-              state: "Completed" if progress.sentencingProposal.sentenceImpact else "Incomplete"
-            }
-          ]
+          items: sentencingItems
         },
         {
           heading: {
