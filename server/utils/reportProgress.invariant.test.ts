@@ -157,7 +157,7 @@ describe('reportProgress invariant: Zod schemas and section completeness agree',
 
     it('is Completed when author and professionalStatus are present', () => {
       const progress = getReportProgress(
-        apiAvailable({ professionalStatus: 'probation service officer', signReportName: 'Jane' }),
+        apiAvailable({ professionalStatus: 'probation services officer', signReportName: 'Jane' }),
         availableSourcesOfInformation
       )
       expect(progress.signYourReport.status).toBe('Completed')
