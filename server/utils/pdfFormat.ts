@@ -25,11 +25,13 @@ export function getHeader(armsB64: string, purpleB64: string): string {
       <div style="${headerRowStyle}">
         <img
           src="data:image/png;base64,${armsB64}"
+          alt="His Majesty's Prison and Probation Service logo"
           style="${pdfHeaderLogoStyle}"
         />
 
         <img
           src="data:image/png;base64,${purpleB64}"
+          alt="Probation Service logo"
           style="${pdfHeaderLogoStyle}"
         />
       </div>
@@ -47,11 +49,13 @@ export function getDraftHeader(armsB64: string, purpleB64: string): string {
       <div style="${headerRowStyle}">
         <img
           src="data:image/png;base64,${armsB64}"
+          alt="His Majesty's Prison and Probation Service logo"
           style="${pdfHeaderLogoStyle}"
         />
 
         <img
           src="data:image/png;base64,${purpleB64}"
+          alt="Probation Service logo"
           style="${pdfHeaderLogoStyle}"
         />
       </div>

@@ -5,7 +5,7 @@
 {% from "govuk/components/radios/macro.njk" import govukRadios %}
 {% from "govuk/components/input/macro.njk" import govukInput %}
 {% set currentPage = "Sign your report" if featureUnlockedSigning else "Sign and lock your report" %}
-{% set pageTitle = preSentenceType + " - " + currentPage %}
+{% set pageTitle = currentPage + " - " + preSentenceType %}
 {% set reviewProgressErrorText = "before signing this report" if featureUnlockedSigning else "before signing and locking this report" %}
 {% set submitButtonText = "Sign and complete" if featureUnlockedSigning else "Submit" %}
 {% block reportForm %}
@@ -46,9 +46,9 @@
             {% endif %}
 
             {{ govukInput({
-                hint: {
-                text: "Enter your full name",
-                classes: "govuk-hint govuk-!-margin-bottom-2"
+                label: {
+                    text: "Enter your full name",
+                    classes: "govuk-hint govuk-!-margin-bottom-2"
                 },
                 name: "signReportName",
                 type: "text",

@@ -4,7 +4,7 @@
 
 
 {% set currentPage = 'Defendant details' %}
-{% set pageTitle = preSentenceType + " - " + currentPage %}
+{% set pageTitle = currentPage + " - " + preSentenceType %}
 
 {% set addressHtml %}
   <div class='address-formatting'>
@@ -52,7 +52,10 @@
             html: addressHtml
           }
         ]
-      ]
+      ],
+      attributes: {
+        role: "presentation"
+      }
     }) }}
   </section>
 
