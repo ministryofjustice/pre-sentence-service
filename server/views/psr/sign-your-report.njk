@@ -72,14 +72,13 @@
                     }
                 },
                  hint: {
-                            html: "This could be different from your job title. If you are a trainee <br/>
-                                   probation officer on the PQiP programme you should select your current professional <br/>
+                            html: "This could be different from your job role or title. If you are a trainee
+                                   probation officer on the PQiP programme you should select your current professional
                                    status.",
-                                   classes: "govuk-!-margin-bottom-6"
+                                   classes: "govuk-!-margin-bottom-3" if 'professionalStatus' in elementsWithError else "govuk-!-margin-bottom-6"
                           },
                 errorMessage: {
-                    text: formValidation.errors.professionalStatus,
-                    classes: "govuk-!-margin-bottom-6"
+                    text: formValidation.errors.professionalStatus
                 } if 'professionalStatus' in elementsWithError,
                 items: [
                     {
@@ -89,14 +88,14 @@
                     },
 
                     {
-                    value: "registered probation service officer",
-                    text: "Registered probation service officer",
-                    checked: data.professionalStatus == "registered probation service officer"
+                    value: "registered probation services officer",
+                    text: "Registered probation services officer",
+                    checked: data.professionalStatus == "registered probation services officer"
                     },
                  {
-                    value: "probation service officer",
-                    text: "Probation service officer",
-                    checked: data.professionalStatus == "probation service officer"
+                    value: "probation services officer",
+                    text: "Probation services officer",
+                    checked: data.professionalStatus == "probation services officer"
                 }
                 ]
             }) }}
