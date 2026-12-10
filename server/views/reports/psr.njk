@@ -1,6 +1,4 @@
 {% extends "../partials/pdfLayout.njk" %}
-{% from "govuk/components/table/macro.njk" import govukTable %}
-
 {% block content %}
     <h1 class="govuk-heading-l">Pre-sentence report</h1>
 
@@ -35,13 +33,13 @@
 
     <h3 class="govuk-heading-s">Offences under consideration</h3>
 
-    <p class="govuk-body-s govuk-!-margin-bottom-1"><strong>Main offence</strong></p>
-    <p class="govuk-body-s">{{ data.offenceData.mainOffence.description }}{% if data.offenceData.mainOffence.date %} - {{ data.offenceData.mainOffence.date | formatDate }}{% endif %}</p>
+    <h4 class="govuk-body-s govuk-!-font-weight-bold govuk-!-margin-bottom-1">Main offence</h4>
+    <p class="govuk-body-s pdf-offence-text">{{ data.offenceData.mainOffence.description }}{% if data.offenceData.mainOffence.date %} - {{ data.offenceData.mainOffence.date | formatDate }}{% endif %}</p>
 
     {% if data.offenceData.additionalOffences.length %}
-        <p class="govuk-body-s govuk-!-margin-bottom-1"><strong>Additional offences</strong></p>
+        <h4 class="govuk-body-s govuk-!-font-weight-bold govuk-!-margin-bottom-1">Additional offences</h4>
         {% for offence in data.offenceData.additionalOffences %}
-            <p class="govuk-body-s{% if not loop.last %} govuk-!-margin-bottom-0{% endif %}">{{ offence.description }}{% if offence.date %} - {{ offence.date | formatDate }}{% endif %}</p>
+            <p class="govuk-body-s pdf-offence-text{% if not loop.last %} govuk-!-margin-bottom-0{% endif %}">{{ offence.description }}{% if offence.date %} - {{ offence.date | formatDate }}{% endif %}</p>
         {% endfor %}
     {% endif %}
 
@@ -96,16 +94,23 @@
 
     <p class="govuk-body-s keep-newlines">{{ data.proposedSentenceRationale }}</p>
 
-    <h3 class="govuk-heading-s">Alternative sentencing options</h3>
+    {% if data.sentencingProposalVersion == '2' %}
+        {% if data.custodialSentenceConsideration === 'possible' %}
+            <h3 class="govuk-heading-s">Impact of a custodial sentence</h3>
+            <p class="govuk-body-s keep-newlines"> {{ data.custodialSentenceImpact }}</p>
+        {% endif %}
+    {% else %}
+        <h3 class="govuk-heading-s">Alternative sentencing options</h3>
 
-    <p class="govuk-body-s keep-newlines">{{ data.alternativeSentencingOptions }}</p>
+        <p class="govuk-body-s keep-newlines">{{ data.alternativeSentencingOptions }}</p>
 
-    <h3 class="govuk-heading-s">Impact of a custodial sentence</h3>
+        <h3 class="govuk-heading-s">Impact of a custodial sentence</h3>
 
-    <p class="govuk-body-s keep-newlines">{{ data.impactExplanation }}</p>
+        <p class="govuk-body-s keep-newlines">{{ data.impactExplanation }}</p>
 
-    {% if data.custodialSentenceConsideration === 'possible' %}
-        <p class="govuk-body-s keep-newlines"> {{ data.custodialSentenceImpact }}</p>
+        {% if data.custodialSentenceConsideration === 'possible' %}
+            <p class="govuk-body-s keep-newlines"> {{ data.custodialSentenceImpact }}</p>
+        {% endif %}
     {% endif %}
 
     <hr class="govuk-section-break govuk-section-break--xl govuk-section-break--visible">

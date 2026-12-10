@@ -63,7 +63,7 @@ describe('setUpWebSecurity CSP gating', () => {
     expect(csp).toMatch(/script-src[^;]*embed\.smartsurvey\.io/)
     expect(csp).toMatch(/connect-src[^;]*embed\.smartsurvey\.io/)
     expect(csp).toMatch(/frame-src[^;]*embed\.smartsurvey\.io/)
-    expect(csp).toMatch(/style-src[^;]*'sha256-fPBTCSndKQxWSUpU6A4z70gy4rG8mdMa52QT9ig6z5g='/)
+    expect(csp).toMatch(/style-src[^;]*'sha256-zVz\/UTsO9ClSTEmrYnH6iPML\/CpvgjPDGSw3j9jbPSA='/)
     expect(csp).toMatch(/style-src[^;]*fonts\.googleapis\.com/)
     expect(csp).toMatch(/font-src[^;]*fonts\.gstatic\.com/)
   })
@@ -74,7 +74,7 @@ describe('setUpWebSecurity CSP gating', () => {
     const res = await request(buildApp()).get('/')
     const csp = res.headers['content-security-policy'] || ''
     expect(csp).not.toContain('smartsurvey')
-    expect(csp).not.toContain('sha256-fPBTCSndKQxWSUpU6A4z70gy4rG8mdMa52QT9ig6z5g=')
+    expect(csp).not.toContain('sha256-zVz/UTsO9ClSTEmrYnH6iPML/CpvgjPDGSw3j9jbPSA=')
     expect(csp).not.toContain('fonts.googleapis.com')
     expect(csp).not.toContain('fonts.gstatic.com')
   })

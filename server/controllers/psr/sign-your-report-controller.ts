@@ -155,7 +155,7 @@ export default class SignYourReportController extends BaseController {
 
     // Fetch sources of information to determine if all sections are complete before signing and locking
     const sourcesOfInformation = await this.reportService.getSourcesOfInformation(reportId)
-    const sectionStatuses = getReportProgress(data, sourcesOfInformation)
+    const sectionStatuses = getReportProgress(data, sourcesOfInformation, this.report?.pages)
 
     logger.info('Report progress calculated', {
       reportId,
