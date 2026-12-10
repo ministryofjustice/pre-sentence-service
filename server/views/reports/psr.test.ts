@@ -12,6 +12,26 @@ const mockConfig = {
   },
 }
 
+const baseData = {
+  name: 'Test Defendant',
+  dateOfBirth: new Date(1990, 0, 15),
+  ageInYears: 36,
+  address: {
+    buildingName: '',
+    addressNumber: '1',
+    streetName: 'Test Street',
+    town: 'Testtown',
+    district: 'Testshire',
+    county: 'Testland',
+    postcode: 'TE1 1ST',
+  },
+  offenceData: {
+    mainOffence: { description: 'Test main offence', date: '2026-01-01' },
+    additionalOffences: [],
+  },
+  sourcesOfInformationList: { predefined: [], custom: [] },
+}
+
 jest.mock('../../config', () => ({
   __esModule: true,
   default: mockConfig,
@@ -21,26 +41,6 @@ import nunjucksSetup from '../../utils/nunjucksSetup'
 
 describe('reports/psr.njk completed timestamp', () => {
   let env: nunjucks.Environment
-
-  const baseData = {
-    name: 'Test Defendant',
-    dateOfBirth: new Date(1990, 0, 15),
-    ageInYears: 36,
-    address: {
-      buildingName: '',
-      addressNumber: '1',
-      streetName: 'Test Street',
-      town: 'Testtown',
-      district: 'Testshire',
-      county: 'Testland',
-      postcode: 'TE1 1ST',
-    },
-    offenceData: {
-      mainOffence: { description: 'Test main offence', date: '2026-01-01' },
-      additionalOffences: [],
-    },
-    sourcesOfInformationList: { predefined: [], custom: [] },
-  }
 
   const render = (data: Record<string, unknown>) =>
     env.render('reports/psr.njk', {
@@ -144,7 +144,7 @@ describe('reports/psr.njk completed timestamp', () => {
       expect(res).toContain('15/01/2026')
     })
 
-    it('renders an empty date cell when the main offence has no date', () => {
+    it('omits the date separator when the main offence has no date', () => {
       const withDate = render({
         ...baseData,
         offenceData: {
@@ -162,10 +162,10 @@ describe('reports/psr.njk completed timestamp', () => {
 
       expect(withDate).toContain('15/01/2026')
       expect(withoutDate).not.toContain('15/01/2026')
-      expect(withoutDate).toContain('Burglary')
+      expect(withoutDate).toContain('>Burglary</p>')
     })
 
-    it('renders additional offence descriptions and dates, with an empty cell when a date is absent', () => {
+    it('renders additional offence descriptions and dates without a separate date column', () => {
       const res = render({
         ...baseData,
         offenceData: {
@@ -177,12 +177,13 @@ describe('reports/psr.njk completed timestamp', () => {
         },
       })
 
-      expect(res).toContain('Theft from a shop')
-      expect(res).toContain('10/02/2026')
-      expect(res).toContain('Common assault')
+      expect(res).toContain('Theft from a shop - 10/02/2026</p>')
+      expect(res).toContain('>Common assault</p>')
+      expect(res).not.toContain('Date of offence')
+      expect(res).not.toContain('<table')
     })
 
-    it('does not render "No additional offences" or extra rows when additionalOffences is empty', () => {
+    it('omits the additional offences heading when there are no additional offences', () => {
       const res = render({
         ...baseData,
         offenceData: {
@@ -192,6 +193,91 @@ describe('reports/psr.njk completed timestamp', () => {
       })
 
       expect(res).not.toContain('No additional offences')
+      expect(res).not.toContain('Additional offences')
     })
+
+    it('uses the required heading hierarchy and preserves multiline freeform text', () => {
+      const res = render({
+        ...baseData,
+        offenceData: {
+          mainOffence: { description: 'First line\n  Second line <edited>', date: '2026-09-08' },
+          additionalOffences: [{ description: 'Additional line one\nAdditional line two' }],
+        },
+      })
+
+      expect(res).toMatch(/<h2[^>]*>Offence analysis<\/h2>\s*<h3[^>]*>Offences under consideration<\/h3>/)
+      expect(res).toMatch(/<h4[^>]*>Main offence<\/h4>/)
+      expect(res).toContain('First line\n  Second line &lt;edited&gt; - 08/09/2026</p>')
+      expect(res).toMatch(/<h4[^>]*>Additional offences<\/h4>/)
+      expect(res).toContain('Additional line one\nAdditional line two</p>')
+      expect(res).toMatch(/class="govuk-body-s pdf-offence-text"/)
+    })
+  })
+})
+
+describe('reports/psr.njk sentencing proposal versions', () => {
+  let env: nunjucks.Environment
+
+  beforeEach(() => {
+    mockConfig.features.unlockedSigning = false
+    const app = express()
+    const configureSpy = jest.spyOn(nunjucks, 'configure')
+    nunjucksSetup(app, path)
+    env = configureSpy.mock.results[0].value as nunjucks.Environment
+    configureSpy.mockRestore()
+
+    const rootLoader = new nunjucks.FileSystemLoader(path.join(__dirname, '../../..')) as nunjucks.FileSystemLoader & {
+      cache: Record<string, unknown>
+    }
+    rootLoader.cache = {}
+    ;(env as unknown as { loaders: nunjucks.Loader[] }).loaders.push(rootLoader)
+  })
+
+  const render = (data: Record<string, unknown>) =>
+    env.render('reports/psr.njk', {
+      preSentenceUrl: 'https://example.com',
+      featureUnlockedSigning: mockConfig.features.unlockedSigning,
+      data,
+    })
+
+  it('shows alternative sentencing options for v1 reports', () => {
+    const res = render({
+      ...baseData,
+      sentencingProposalVersion: '1',
+      alternativeSentencingOptions: 'Some alternatives',
+    })
+
+    expect(res).toContain('Alternative sentencing options')
+    expect(res).toContain('Some alternatives')
+  })
+
+  it('hides alternative sentencing options for v2 reports', () => {
+    const res = render({
+      ...baseData,
+      sentencingProposalVersion: '2',
+    })
+
+    expect(res).not.toContain('Alternative sentencing options')
+    expect(res).not.toContain('Some alternatives')
+  })
+
+  it('shows the v2 impact section only when a custodial sentence is possible', () => {
+    const v2 = {
+      ...baseData,
+      sentencingProposalVersion: '2',
+    }
+
+    const possibleCustodial = render({
+      ...v2,
+      custodialSentenceConsideration: 'possible',
+      custodialSentenceImpact: 'Some impact',
+    })
+    const nonCustodial = render({
+      ...v2,
+      custodialSentenceConsideration: 'not-threshold',
+    })
+
+    expect(possibleCustodial).toContain('Impact of a custodial sentence')
+    expect(nonCustodial).not.toContain('Impact of a custodial sentence')
   })
 })

@@ -7,6 +7,7 @@ import { htmlToPlainText } from '../utils/htmlToPlainText'
 import { EntityManager } from 'typeorm'
 import config from '../config'
 import { dataSource } from '../repositories/db'
+import { IReportPage } from './reportDetailsService'
 
 jest.mock('../repositories/db', () => ({
   dataSource: {
@@ -67,8 +68,67 @@ describe('ReportService.submitReport', () => {
       expect.objectContaining({ submittedAt: expect.any(Date), status: ReportStatus.COMPLETED }),
       txManager
     )
-    expect(eventService.sendReportEvent).toHaveBeenCalledTimes(1)
+    expect(eventService.sendReportEvent).toHaveBeenCalledTimes(2)
     expect(result).toBe(mockStamped)
+  })
+
+  it('publishes a completed event with the same payload alongside the created event', async () => {
+    eventService.sendReportEvent.mockResolvedValue({} as never)
+
+    await reportService.submitReport('r1', eventService, {
+      eventNumber: 'r1',
+      crn: 'X1',
+      reportStatus: 'created',
+      username: 'u',
+      pdfUrl: 'https://example.com/pdf',
+    })
+
+    expect(eventService.sendReportEvent).toHaveBeenCalledTimes(2)
+    expect(eventService.sendReportEvent).toHaveBeenNthCalledWith(1, {
+      reportId: 'r1',
+      eventNumber: 'r1',
+      crn: 'X1',
+      reportStatus: 'created',
+      username: 'u',
+      pdfUrl: 'https://example.com/pdf',
+    })
+    expect(eventService.sendReportEvent).toHaveBeenNthCalledWith(2, {
+      reportId: 'r1',
+      eventNumber: 'r1',
+      crn: 'X1',
+      reportStatus: 'completed',
+      username: 'u',
+      pdfUrl: 'https://example.com/pdf',
+    })
+  })
+
+  it('rolls back status and submittedAt when the completed event fails after the created event succeeded', async () => {
+    jest.useFakeTimers()
+    eventService.sendReportEvent.mockResolvedValueOnce({} as never).mockRejectedValue(new Error('SNS down'))
+
+    const promise = reportService
+      .submitReport('r1', eventService, {
+        eventNumber: 'r1',
+        crn: 'X1',
+        reportStatus: 'created',
+        username: 'u',
+      })
+      .catch(e => e)
+
+    await jest.runAllTimersAsync()
+    const result = await promise
+
+    expect(result).toBeInstanceOf(Error)
+    expect(reportDetailsService.updateReportDetails).toHaveBeenLastCalledWith(
+      'r1',
+      {
+        submittedAt: null,
+        status: ReportStatus.STARTED,
+      },
+      txManager
+    )
+    expect(reportStatusHistoryService.removeStatusChange).toHaveBeenCalledWith('h1', txManager)
+    jest.useRealTimers()
   })
 
   it('stamps submittedAt and sets status COMPLETED, recording previous -> COMPLETED history with eventData.username', async () => {
@@ -381,7 +441,11 @@ describe('status history wiring', () => {
     await reportService.createReport({ crn: 'X1' }, 'creator')
 
     expect(reportDetailsService.createReportDetails).toHaveBeenCalledWith(
-      { personId: 1, createdBy: 'creator' },
+      {
+        personId: 1,
+        createdBy: 'creator',
+        pages: [{ name: 'sentencing-proposal', schemaVersion: '2', questions: [] }],
+      },
       txManager
     )
     expect(reportStatusHistoryService.recordStatusChange).toHaveBeenCalledWith(
@@ -1174,5 +1238,64 @@ describe('hasReportBeenSigned', () => {
     const result = await reportService.hasReportBeenSigned('r1')
 
     expect(result).toBe(false)
+  })
+})
+
+describe('schemaVersion stamping', () => {
+  let reportService: ReportService
+  let reportDetailsService: jest.Mocked<ReportDetailsService>
+
+  beforeEach(() => {
+    reportService = new ReportService()
+    reportDetailsService = (reportService as unknown as { reportDetailsService: jest.Mocked<ReportDetailsService> })
+      .reportDetailsService
+  })
+  const saveField = async (existingPages: unknown[], pageName: string) => {
+    const captured: { pages?: unknown } = {}
+    reportDetailsService.getReportDetailsById = jest.fn().mockResolvedValue({ id: 'r1', pages: existingPages })
+    reportDetailsService.updateReportPages = jest.fn().mockImplementation(async (id_: string, pages: unknown) => {
+      captured.pages = pages
+      return { id: 'r1', pages }
+    })
+    await reportService.updateFieldValues('r1', [
+      {
+        questionId: 0,
+        questionValue: 'q1',
+        answer: 'a1',
+        pageName,
+      },
+    ])
+    return captured.pages as IReportPage[]
+  }
+
+  it.each(['risk-analysis', 'sentencing-proposal'])(
+    'does not set a schema version on a newly created %s page',
+    async pageName => {
+      const pages = await saveField([], pageName)
+
+      expect(pages[0]).toEqual({
+        name: pageName,
+        questions: [{ id: 0, value: 'q1', answer: 'a1' }],
+      })
+      expect(pages[0].schemaVersion).toBeUndefined()
+    }
+  )
+
+  it('does not upgrade an existing sentencing proposal page that has no schema version', async () => {
+    const pages = await saveField([{ name: 'sentencing-proposal', questions: [] }], 'sentencing-proposal')
+    expect(pages[0].schemaVersion).toBeUndefined()
+  })
+
+  it('keeps the schema version of an existing v2 sentencing proposal page', async () => {
+    const pages = await saveField(
+      [{ name: 'sentencing-proposal', schemaVersion: '2', questions: [] }],
+      'sentencing-proposal'
+    )
+
+    expect(pages[0]).toEqual({
+      name: 'sentencing-proposal',
+      schemaVersion: '2',
+      questions: [{ id: 0, value: 'q1', answer: 'a1' }],
+    })
   })
 })

@@ -122,7 +122,7 @@ export default class SharedController {
       templateValues.addedSourcesOfInformation = sources.filter(source => source.isCustom)
     }
 
-    res.render(`${this.path}/${this.templatePath}`, { ...templateValues, pageName: this.templatePath })
+    res.render(`${this.path}/${this.getViewName()}`, { ...templateValues, pageName: this.templatePath })
   }
 
   private checkInclusionExclusion = async (_crn: string, _user: string): Promise<InclusionExclusion> => {
@@ -276,7 +276,7 @@ export default class SharedController {
         ...this.report,
         ...this.data,
       }
-      const reportProgress = getReportProgress(data, sourcesOfInformation)
+      const reportProgress = getReportProgress(data, sourcesOfInformation, this.report?.pages)
       this.renderTemplate(res, {
         ...this.templateValues,
         reportId: reportIdParam,
@@ -360,7 +360,7 @@ export default class SharedController {
     let actionValidation: ValidatedForm<z.infer<typeof this.model>> | undefined
 
     if (isSourceAction(action)) {
-      actionValidation = validateForm(req.body, this.model)
+      actionValidation = this.orderErrors(validateForm(req.body, this.getModel()))
 
       if (actionValidation.isValid) {
         const actionErrors = await this.validateAction(req)
@@ -380,7 +380,7 @@ export default class SharedController {
     }
 
     const validatedForm: ValidatedForm<z.infer<typeof this.model>> =
-      actionValidation ?? validateForm(req.body, this.model)
+      actionValidation ?? this.orderErrors(validateForm(req.body, this.getModel()))
 
     if (validatedForm.isValid || redirectPath) {
       if (this.templatePath === 'sources-of-information') {
@@ -423,6 +423,7 @@ export default class SharedController {
         sourcesOfInformation = await this.reportService.getSourcesOfInformation(reportId)
       }
       await this.fetchDefendantDetails(reportIdParam)
+      await this.beforeRender(req, res)
       const latestReport = await this.reportService.getReportById(reportId)
       this.renderTemplate(res, {
         ...this.templateValues,
@@ -475,7 +476,7 @@ export default class SharedController {
   }
 
   private structurallyInvalidFields = (body: Record<string, unknown>): string[] => {
-    const result = this.model.safeParse(body)
+    const result = this.getModel().safeParse(body)
     if (result.success) return []
 
     const drop = new Set<string>()
@@ -491,5 +492,17 @@ export default class SharedController {
 
   protected async validateAction(_req: Request): Promise<Record<string, string> | undefined> {
     return undefined
+  }
+
+  protected getModel(): typeof this.model {
+    return this.model
+  }
+
+  protected getViewName(): string {
+    return this.templatePath
+  }
+
+  protected orderErrors<T>(form: T): T {
+    return form
   }
 }

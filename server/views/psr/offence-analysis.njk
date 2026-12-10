@@ -18,27 +18,17 @@
 
   <section class="section-wrapper">
     <h2 class="govuk-heading-l govuk-!-margin-bottom-6">Review offences</h2>
-    <p class="govuk-body">You can edit offences in this PSR, but your changes will not be shown in nDelius. Any further changes to offences in nDelius will not be shown in this report.</p>
+    <p class="govuk-body">You can edit offences in this PSR but your changes will not be shown in NDelius. Any further changes to offences in NDelius will not be shown in this report.</p>
 
     {% if data.offencesAvailable and data.offencesData %}
       {% set mainOffenceHtml %}
-        {{ data.offencesData.mainOffence.description }}
-        {% if data.offencesData.mainOffence.date %}
-          <br>
-          <span class="govuk-hint">{{ data.offencesData.mainOffence.date }}</span>
-        {% endif %}
+        {{ data.offencesData.mainOffence.description }}{% if data.offencesData.mainOffence.date %} - {{ data.offencesData.mainOffence.date }}{% endif %}
       {% endset %}
 
       {% set additionalOffencesHtml %}
         {% if data.offencesData.additionalOffences.length %}
           {% for offence in data.offencesData.additionalOffences %}
-            <p class="govuk-body{% if not loop.last %} govuk-!-margin-bottom-2{% endif %}">
-              {{ offence.description }}
-              {% if offence.date %}
-                <br>
-                <span class="govuk-hint">{{ offence.date }}</span>
-              {% endif %}
-            </p>
+            <p class="govuk-body{% if not loop.last %} govuk-!-margin-bottom-2{% endif %}">{{ offence.description }}{% if offence.date %} - {{ offence.date }}{% endif %}</p>
           {% endfor %}
         {% else %}
           No additional offences
@@ -99,9 +89,11 @@
   <section class="section-wrapper">
     <h2 class="govuk-heading-l govuk-!-margin-bottom-6" id="previous-offending-behaviour">Analyse previous offending behaviour and response to supervision</h2>
 
+    <p class="govuk-hint govuk-!-margin-bottom-4">Identify patterns in previous offending, factors linked to this behaviour and protective factors which could explain gaps in offending. Highlight any previous responses to supervision, considering levels of compliance and reasons for this, such as relevant lived experience.</p>
+
     {{ govukDetails({
       summaryText: "Help if the defendant has no previous offending behaviour or experience of supervision",
-      text: "If the defendant has no previous offending behaviour or experience of supervision, state this and briefly explain why this does not apply. This makes clear to the judge that nothing has been missed."
+      text: "Where the defendant has no previous convictions or indicators of offending behaviour you should briefly set this out but you do not need to provide any analysis."
     }) }}
 
     {{ picTextEditor({
@@ -114,9 +106,6 @@
       value: data.offencesPattern,
       rows: "10",
       longText: true,
-      hint: {
-        text: "Identify patterns in previous offending, factors linked to this behaviour and protective factors which could explain gaps in offending. Highlight any previous responses to supervision, considering levels of compliance and reasons for this, such as relevant lived experience."
-      },
       errorMessage: {
         text: formValidation.errors.offencesPattern
       } if 'offencesPattern' in elementsWithError

@@ -22,7 +22,7 @@ import nunjucksSetup from '../../utils/nunjucksSetup'
 describe('sign-your-report.njk', () => {
   let env: nunjucks.Environment
 
-  const render = (data: Record<string, unknown> = {}) =>
+  const render = (data: Record<string, unknown> = {}, errors: Record<string, string> = {}) =>
     env.render('psr/sign-your-report.njk', {
       reportId: '123',
       reportPath: 'psr',
@@ -30,7 +30,8 @@ describe('sign-your-report.njk', () => {
       pageName: 'sign-your-report',
       csrfToken: 'test-token',
       nonce: 'test-nonce',
-      formValidation: { errors: {} },
+      formValidation: { errors },
+      elementsWithError: Object.keys(errors),
       featureUnlockedSigning: mockConfig.features.unlockedSigning,
       data,
     })
@@ -42,6 +43,22 @@ describe('sign-your-report.njk', () => {
     nunjucksSetup(app, path)
     env = configureSpy.mock.results[0].value as nunjucks.Environment
     configureSpy.mockRestore()
+  })
+
+  it.each([false, true])('uses standard spacing around the professional status error (flag=%s)', flag => {
+    mockConfig.features.unlockedSigning = flag
+    const res = render({}, { professionalStatus: 'Select your professional status' })
+
+    expect(res).toMatch(/id="professionalStatus-hint" class="govuk-hint govuk-!-margin-bottom-3"/)
+    expect(res).toMatch(/id="professionalStatus-error" class="govuk-error-message"/)
+    expect(res).toContain('Select your professional status')
+    expect(res).toContain('aria-describedby="professionalStatus-hint professionalStatus-error"')
+  })
+
+  it('retains the hint spacing when there is no professional status error', () => {
+    const res = render()
+
+    expect(res).toMatch(/id="professionalStatus-hint" class="govuk-hint govuk-!-margin-bottom-6"/)
   })
 
   describe('flag off', () => {

@@ -14,6 +14,7 @@ import { EntityManager } from 'typeorm'
 import createError from 'http-errors'
 import config from '../config'
 import { dataSource } from '../repositories/db'
+import { initialVersionedPage } from '../utils/pageSchemaVersion'
 import { ensureError } from '../utils/errorHandling'
 
 const FIELD_MAX_BY_KEY: Record<string, number> = {
@@ -82,6 +83,7 @@ export default class ReportService {
         {
           personId: person.id!,
           createdBy,
+          pages: initialVersionedPage(),
         },
         manager
       )
@@ -418,7 +420,8 @@ export default class ReportService {
     for (const fieldValue of fieldValues) {
       if (!pageMap.has(fieldValue.pageName)) {
         const existingPage = pages.find(p => p.name === fieldValue.pageName)
-        pageMap.set(fieldValue.pageName, existingPage || { name: fieldValue.pageName, questions: [] })
+        const pageToUpdate = existingPage ?? { name: fieldValue.pageName, questions: [] }
+        pageMap.set(fieldValue.pageName, pageToUpdate)
       }
 
       const page = pageMap.get(fieldValue.pageName)!
@@ -584,6 +587,7 @@ export default class ReportService {
 
     try {
       await this.publishWithRetry(eventService, { ...eventData, reportId })
+      await this.publishWithRetry(eventService, { ...eventData, reportId, reportStatus: 'completed' })
     } catch (error) {
       await dataSource.transaction(async manager => {
         await this.reportDetailsService.updateReportDetails(
