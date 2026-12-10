@@ -3,7 +3,7 @@
 {% from "../components/task-list/macro.njk" import picTaskList %}
 
 {% set currentPage = 'Review your progress' %}
-{% set pageTitle = preSentenceType + " - " + currentPage %}
+{% set pageTitle = currentPage + " - " + preSentenceType %}
 
 {% set progress = data.sectionStatuses %}
 
