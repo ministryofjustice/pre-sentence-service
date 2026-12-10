@@ -66,6 +66,7 @@
     "@aws-sdk/credential-provider-web-identity": "^3.972.63",
     "@ministryofjustice/frontend": "11.1.0",
     "@ministryofjustice/hmpps-azure-telemetry": "^2.0.0",
+    "@opentelemetry/api": "1.10.0",
     "agentkeepalive": "4.6.0",
     "axios": "^1.20.0",
     "body-parser": "2.4.0",
@@ -158,6 +159,8 @@
     "typescript": "5.8.3"
   },
   "overrides": {
-    "@opentelemetry/core": "2.12.1"
+    "@azure/monitor-opentelemetry-exporter": {
+      "@opentelemetry/core": "2.12.1"
+    }
   }
 }
