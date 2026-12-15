@@ -94,7 +94,7 @@ describe('sign-your-report.njk', () => {
       const res = render({ previouslySigned: false })
 
       expect(res).toContain(
-        'After you sign your report it will be available on NDelius. You&#39;ll be able to reopen, edit and resign the report until it is locked in NDelius.'
+        'After you sign your report it will be available on NDelius. You will be able to reopen, edit and re-sign the report until it is locked in NDelius.'
       )
     })
 
@@ -123,20 +123,38 @@ describe('sign-your-report.njk', () => {
       expect(confirmButton?.[1].trim()).toBe('Sign')
     })
 
-    it('renders a modal body that does not promise non-editability', () => {
+    it('renders a modal with no body copy, only the heading and buttons', () => {
       const res = render({ previouslySigned: false })
 
-      expect(res).toContain(
+      expect(res).not.toContain(
         'Your report will be available on NDelius. You can reopen and edit it until it is locked in NDelius.'
       )
       expect(res).not.toContain('You will not be able to edit your report after submitting.')
+      expect(res).not.toContain('id="confirm-message"')
     })
 
-    it('renders a close (X) button inside the modal, still keeping cancel-submit', () => {
+    it('renders the modal using the modal dialogue component', () => {
+      const res = render({ previouslySigned: false })
+
+      expect(res).toContain('govuk-modal-dialogue')
+      expect(res).toContain('govuk-modal-dialogue__box')
+      expect(res).toContain('govuk-modal-dialogue__header')
+      expect(res).toContain('govuk-modal-dialogue__backdrop')
+      expect(res).not.toContain('govuk-modal__overlay')
+    })
+
+    it('renders a close (X) button inside the modal header, still keeping cancel-submit', () => {
       const res = render({ previouslySigned: false })
 
       expect(res).toContain('id="close-modal"')
+      expect(res).toContain('govuk-modal-dialogue__close')
       expect(res).toContain('id="cancel-submit"')
+    })
+
+    it('marks Cancel up as a button styled as a link', () => {
+      const res = render({ previouslySigned: false })
+
+      expect(res).toMatch(/<button type="button" id="cancel-submit" class="govuk-link button-as-link">/)
     })
   })
 })
