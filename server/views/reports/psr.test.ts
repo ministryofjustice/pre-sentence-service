@@ -73,6 +73,23 @@ describe('reports/psr.njk completed timestamp', () => {
     expect(res).toContain('28 October 2026 at 14:02')
   })
 
+  it.each([false, true])(
+    'renders the submitted date and UK time in completion details (unlocked signing: %s)',
+    flag => {
+      mockConfig.features.unlockedSigning = flag
+
+      const res = render({ ...baseData, reportSubmittedAt: '2026-09-21T13:02:00Z' })
+
+      expect(res).toMatch(/Date submitted:<\/h3>\s*<p class="govuk-body-s">\s*21 September 2026 at 14:02\s*<\/p>/)
+    }
+  )
+
+  it('retains the placeholder when the report has not been submitted', () => {
+    const res = render({ ...baseData, reportSubmittedAt: null })
+
+    expect(res).toMatch(/Date submitted:<\/h3>\s*<p class="govuk-body-s">\s*DD\/MM\/YYYY\s*<\/p>/)
+  })
+
   it('includes the case reference number when provided', () => {
     const res = render({ ...baseData, crn: 'X123456' })
 
