@@ -74,6 +74,20 @@ describe('reports/psr.njk completed timestamp', () => {
     expect(res.indexOf('Date and time completed:')).toBeGreaterThan(res.indexOf('Completion details'))
   })
 
+  it('renders the submitted date and UK time in completion details when the flag is off', () => {
+    mockConfig.features.unlockedSigning = false
+
+    const res = render({ ...baseData, reportSubmittedAt: '2026-09-21T13:02:00Z' })
+
+    expect(res).toMatch(/Date submitted:<\/h3>\s*<p class="govuk-body-s">\s*21 September 2026 at 14:02\s*<\/p>/)
+  })
+
+  it('retains the placeholder when the report has not been submitted', () => {
+    const res = render({ ...baseData, reportSubmittedAt: null })
+
+    expect(res).toMatch(/Date submitted:<\/h3>\s*<p class="govuk-body-s">\s*DD\/MM\/YYYY\s*<\/p>/)
+  })
+
   it('includes the case reference number when provided', () => {
     const res = render({ ...baseData, crn: 'X123456' })
 
@@ -90,14 +104,14 @@ describe('reports/psr.njk completed timestamp', () => {
     expect(res).toContain('DD/MM/YYYY')
   })
 
-  it('keeps "Date submitted:" in DD/MM/YYYY when the flag is off, even if reportSubmittedAt is set', () => {
+  it('keeps "Date submitted:" with the long date and time when the flag is off, even if reportSubmittedAt is set', () => {
     mockConfig.features.unlockedSigning = false
 
     const res = render({ ...baseData, reportSubmittedAt: '2026-10-28T14:02:00Z' })
 
     expect(res).not.toContain('Date and time completed:')
     expect(res).toContain('Date submitted:')
-    expect(res).toContain('28/10/2026')
+    expect(res).toContain('28 October 2026 at 14:02')
   })
 
   it('does not render the completed timestamp in the intro above the defendant details', () => {

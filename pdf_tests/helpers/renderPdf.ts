@@ -1,14 +1,19 @@
 import * as fs from 'fs'
 import * as path from 'path'
+import express from 'express'
 import nunjucks from 'nunjucks'
 import superagent from 'superagent'
 import GotenbergClient from '../../server/data/gotenbergClient'
 import { pdfOptions, getHeader, getDraftHeader, getFooter, getDraftFooter } from '../../server/utils/pdfFormat'
+import nunjucksSetup from '../../server/utils/nunjucksSetup'
 
 const ROOT = path.join(__dirname, '../..')
 
 export const GOTENBERG_URL = process.env.GOTENBERG_API_URL || 'http://localhost:3001'
 
+const app = express()
+nunjucksSetup(app, path)
+const appEnv = app.get('nunjucksEnv') as nunjucks.Environment
 const env = nunjucks.configure(
   [
     path.join(ROOT, 'server/views'),
@@ -19,7 +24,7 @@ const env = nunjucks.configure(
   { autoescape: true }
 )
 
-env.addFilter('formatDate', (date: unknown) => (date ? String(date) : ''))
+;['formatDate', 'formatDateLong', 'formatTimeHM'].forEach(filter => env.addFilter(filter, appEnv.getFilter(filter)))
 
 export function renderPsrHtml(data: Record<string, unknown>): string {
   return env.render('reports/psr.njk', { data })
