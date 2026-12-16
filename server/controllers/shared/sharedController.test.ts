@@ -6,9 +6,23 @@ import PreSentenceToDeliusService from '../../services/preSentenceToDeliusServic
 import type { DefendantDetails as DefendantDetailsApiResponse } from '../../@types/preSentenceToDelius'
 import { mockedReportData } from '../../services/__mocks__/reportService'
 import validateUUID from '../../utils/reportValidation'
+import logger from '../../../logger'
 
 jest.mock('../../services/reportService')
 jest.mock('../../utils/reportValidation')
+jest.mock('../../../logger', () => ({
+  __esModule: true,
+  default: {
+    info: jest.fn(),
+    warn: jest.fn(),
+    error: jest.fn(),
+    debug: jest.fn(),
+  },
+}))
+
+const mockedLogger = logger as jest.Mocked<typeof logger>
+
+const reportEditCalls = (): unknown[][] => mockedLogger.info.mock.calls.filter(call => call[1] === 'PSR report edit')
 
 describe('Route Handlers - Shared Controller', () => {
   const validateUUIDMock = validateUUID as jest.MockedFunction<(uuid: string) => boolean>
@@ -222,6 +236,82 @@ describe('Route Handlers - Shared Controller', () => {
   })
 
   describe('POST', () => {
+    describe('audit logging', () => {
+      let originalModel: typeof handler.model
+      let originalTemplatePath: string
+      beforeEach(() => {
+        originalModel = handler.model
+        originalTemplatePath = handler.templatePath
+        mockedLogger.info.mockClear()
+        handler.templatePath = 'offence-analysis'
+      })
+      afterEach(() => {
+        handler.model = originalModel
+        handler.templatePath = originalTemplatePath
+      })
+
+      it('logs one manual save event after a successful save', async () => {
+        handler.model = {
+          safeParse: jest.fn().mockReturnValue({ success: true, data: {} }),
+        } as never
+        req.body = { offencesUnderConsideration: 'analysis' }
+
+        await handler.post(req, res)
+
+        expect(reportEditCalls()).toHaveLength(1)
+        expect(mockedLogger.info).toHaveBeenCalledWith(
+          expect.objectContaining({
+            action: 'Report edit',
+            outcome: 'Success',
+            psrId: '123',
+            pageTitle: 'offence-analysis',
+          }),
+          'PSR report edit'
+        )
+      })
+
+      it('logs a manual save event when navigating via side-nav redirectPath', async () => {
+        handler.model = {
+          safeParse: jest.fn().mockReturnValue({
+            success: false,
+            error: { issues: [{ path: ['someField'], code: 'custom', message: 'Required' }] },
+          }),
+        } as never
+        req.query = { redirectPath: 'risk-analysis' }
+
+        await handler.post(req, res)
+
+        expect(reportEditCalls()).toHaveLength(1)
+      })
+
+      it('logs a manual save event when validation fails and fields are persisted', async () => {
+        handler.model = {
+          safeParse: jest.fn().mockReturnValue({
+            success: false,
+            error: { issues: [{ path: ['offencesPattern'], code: 'custom', message: 'Cross-field' }] },
+          }),
+        } as never
+        ;(mockedReportService.persistPartialFieldValues as jest.Mock).mockResolvedValueOnce({
+          persisted: ['offencesUnderConsideration'],
+          dropped: [],
+        })
+        req.body = { offencesUnderConsideration: 'valid', offencesPattern: '' }
+
+        await handler.post(req, res)
+
+        expect(reportEditCalls()).toHaveLength(1)
+        expect(mockedLogger.info).toHaveBeenCalledWith(
+          expect.objectContaining({
+            action: 'Report edit',
+            responseMessage: 'Persisted partial fields after validation failure',
+            persisted: ['offencesUnderConsideration'],
+            dropped: [],
+          }),
+          'PSR report edit'
+        )
+      })
+    })
+
     it('should redirect to the correct view', async () => {
       await handler.post(req, res)
       expect(res.redirect).toHaveBeenCalledWith(`/${handler.path}/${req.params.reportId}/${handler.redirectPath}`)

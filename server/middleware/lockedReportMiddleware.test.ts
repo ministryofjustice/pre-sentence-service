@@ -3,13 +3,17 @@ import lockedReportMiddleware from './lockedReportMiddleware'
 import ReportService from '../services/reportService'
 import { ReportStatus } from '../repositories/entities/reportDetails'
 import config from '../config'
+import logger from '../../logger'
 
 type ReportRequest = Request<{ reportId: string }>
 
-const makeReq = (path: string, reportId = 'r1'): ReportRequest =>
+const makeReq = (path: string, reportId = 'r1', session: object = {}, method = 'GET'): ReportRequest =>
   ({
     path,
+    method,
     params: { reportId },
+    session,
+    user: { userUuid: 'uuid-1', authSource: 'delius', token: 'token' },
   }) as unknown as ReportRequest
 
 const makeRes = (): Response =>
@@ -17,6 +21,18 @@ const makeRes = (): Response =>
     locals: {},
     redirect: jest.fn(),
   }) as unknown as Response
+
+jest.mock('../../logger', () => ({
+  __esModule: true,
+  default: {
+    debug: jest.fn(),
+    info: jest.fn(),
+    warn: jest.fn(),
+    error: jest.fn(),
+  },
+}))
+
+const mockedLogger = logger as jest.Mocked<typeof logger>
 
 describe('lockedReportMiddleware', () => {
   let reportService: jest.Mocked<ReportService>
@@ -27,6 +43,9 @@ describe('lockedReportMiddleware', () => {
       getReportByIdIncludingDeleted: jest.fn(),
     } as unknown as jest.Mocked<ReportService>
     next = jest.fn()
+    mockedLogger.debug.mockClear()
+    mockedLogger.info.mockClear()
+    mockedLogger.error.mockClear()
   })
 
   it('calls next when the report is not locked (submittedAt is null)', async () => {
@@ -261,5 +280,101 @@ describe('lockedReportMiddleware', () => {
 
     expect(res.redirect).toHaveBeenCalledWith('/psr/r1/publish-report')
     expect(next).not.toHaveBeenCalled()
+  })
+
+  it('logs opening the report root as an Access audit event at info, without pageTitle', async () => {
+    reportService.getReportByIdIncludingDeleted.mockResolvedValue({ id: 'r1', submittedAt: null } as never)
+    const res = makeRes()
+
+    lockedReportMiddleware(reportService)(makeReq('/psr/r1'), res, next)
+    await new Promise(setImmediate)
+
+    expect(mockedLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auditEvent: 'psr_business_transaction',
+        userId: 'uuid-1',
+        psrId: 'r1',
+        action: 'Access',
+        outcome: 'Success',
+        statusCode: 200,
+        responseMessage: 'Report accessed successfully',
+      }),
+      'PSR report accessed'
+    )
+    expect(mockedLogger.info.mock.calls[0][0]).not.toHaveProperty('pageTitle')
+    expect(mockedLogger.debug).not.toHaveBeenCalled()
+  })
+
+  it('logs repeated report-root GETs in the same session as separate Access audit events', async () => {
+    reportService.getReportByIdIncludingDeleted.mockResolvedValue({ id: 'r1', submittedAt: null } as never)
+    const res = makeRes()
+    const req = makeReq('/psr/r1')
+
+    lockedReportMiddleware(reportService)(req, res, next)
+    await new Promise(setImmediate)
+
+    const navRes = makeRes()
+    lockedReportMiddleware(reportService)(makeReq('/psr/r1', 'r1', req.session), navRes, next)
+    await new Promise(setImmediate)
+
+    expect(mockedLogger.info).toHaveBeenCalledTimes(2)
+    expect(mockedLogger.info).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        auditEvent: 'psr_business_transaction',
+        userId: 'uuid-1',
+        psrId: 'r1',
+        action: 'Access',
+        outcome: 'Success',
+        statusCode: 200,
+        responseMessage: 'Report accessed successfully',
+      }),
+      'PSR report accessed'
+    )
+    expect(mockedLogger.debug).not.toHaveBeenCalled()
+    expect(next).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not log successful page GET navigation', async () => {
+    reportService.getReportByIdIncludingDeleted.mockResolvedValue({ id: 'r1', submittedAt: null } as never)
+    const res = makeRes()
+
+    lockedReportMiddleware(reportService)(makeReq('/psr/r1/defendant-behaviour'), res, next)
+    await new Promise(setImmediate)
+
+    expect(mockedLogger.info).not.toHaveBeenCalled()
+    expect(mockedLogger.debug).not.toHaveBeenCalled()
+  })
+
+  it('does not log successful POST requests as Access or page navigation', async () => {
+    reportService.getReportByIdIncludingDeleted.mockResolvedValue({ id: 'r1', submittedAt: null } as never)
+    const res = makeRes()
+
+    lockedReportMiddleware(reportService)(makeReq('/psr/r1/offence-analysis', 'r1', {}, 'POST'), res, next)
+    await new Promise(setImmediate)
+
+    expect(mockedLogger.info).not.toHaveBeenCalled()
+    expect(mockedLogger.debug).not.toHaveBeenCalled()
+  })
+
+  it('logs a missing-report access failure', async () => {
+    reportService.getReportByIdIncludingDeleted.mockResolvedValue(null)
+    const res = makeRes()
+
+    lockedReportMiddleware(reportService)(makeReq('/psr/r1/offence-analysis'), res, next)
+    await new Promise(setImmediate)
+
+    expect(mockedLogger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auditEvent: 'psr_business_transaction',
+        userId: 'uuid-1',
+        psrId: 'r1',
+        action: 'Access',
+        outcome: 'Failure',
+        statusCode: 404,
+        responseMessage: 'Report not found',
+      }),
+      'PSR access attempt failed'
+    )
   })
 })

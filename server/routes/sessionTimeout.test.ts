@@ -2,9 +2,21 @@ import express, { Express } from 'express'
 import session from 'express-session'
 import path from 'path'
 import request from 'supertest'
+import logger from '../../logger'
 import config from '../config'
 import nunjucksSetup from '../utils/nunjucksSetup'
 import sessionTimeoutRoutes from './sessionTimeout'
+
+jest.mock('../../logger', () => ({
+  __esModule: true,
+  default: {
+    info: jest.fn(),
+    warn: jest.fn(),
+    error: jest.fn(),
+  },
+}))
+
+const mockedLogger = logger as jest.Mocked<typeof logger>
 
 const authSignOutUrl = `${config.apis.hmppsAuth.externalUrl}/sign-out?client_id=${config.apis.hmppsAuth.apiClientId}&redirect_uri=${config.domain}`
 
@@ -36,12 +48,17 @@ let app: Express
 
 beforeEach(() => {
   app = appWithSessionTimeoutRoutes()
+  jest.clearAllMocks()
 })
 
 describe('GET /timed-out', () => {
   it('redirects to the auth sign-out with the same redirect_uri as the sign out button', async () => {
     const res = await request(app).get('/timed-out?returnTo=%2Freport%2F123%2Fproposal').expect(302)
     expect(res.headers.location).toBe(authSignOutUrl)
+    expect(mockedLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'Logout', outcome: 'Success', psrId: '123', statusCode: 302 }),
+      'User automatically logged out'
+    )
   })
 
   it('replaces the session and stores the returnTo path with the timed out flag', async () => {
@@ -86,6 +103,10 @@ describe('GET /timed-out', () => {
     const failingApp = appWithSessionTimeoutRoutes(store)
     const res = await request(failingApp).get('/timed-out?returnTo=%2Freport%2F123%2Fproposal')
     expect(res.status).toBe(500)
+    expect(mockedLogger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'Logout', outcome: 'Failure', psrId: '123', statusCode: 500 }),
+      'Automatic logout failed'
+    )
   })
 })
 

@@ -14,7 +14,7 @@ import { ReportStatus } from '../../repositories/entities/reportDetails'
 import { getReportProgress, areReviewSectionsComplete } from '../../utils/reportProgress'
 import { htmlToPlainText } from '../../utils/htmlToPlainText'
 import { normalizeSourcesToArray } from '../../schemas/sources-of-information'
-import { extractEnvironment, LogDependency, LogEvent } from '../../utils/logging'
+import { extractEnvironment, getAuditUserId, LogDependency, LogEvent, logReportEditEvent } from '../../utils/logging'
 import { ensureError } from '../../utils/errorHandling'
 
 enum RiskLevel {
@@ -393,6 +393,8 @@ export default class SharedController {
         await this.updateReportActions(req, username)
       }
 
+      logReportEditEvent(req, reportId, this.templatePath, 200, 'Report saved successfully', getAuditUserId(req))
+
       if (this.additionalPostAction) {
         await this.fetchDefendantDetails(reportIdParam)
         this.additionalPostAction()
@@ -459,18 +461,15 @@ export default class SharedController {
 
     const result = await this.reportService.persistPartialFieldValues(reportId, body, this.templatePath, dropKeys)
 
-    const environment = extractEnvironment()
-
-    logger.info(
-      {
-        event: LogEvent.ValidationFailed,
-        page: this.templatePath,
-        reportId,
-        persisted: result.persisted,
-        dropped: result.dropped,
-        environment,
-      },
-      'Persisted partial fields after validation failure'
+    logReportEditEvent(
+      req,
+      reportId,
+      this.templatePath,
+      200,
+      'Persisted partial fields after validation failure',
+      getAuditUserId(req),
+      undefined,
+      { persisted: result.persisted, dropped: result.dropped }
     )
   }
 

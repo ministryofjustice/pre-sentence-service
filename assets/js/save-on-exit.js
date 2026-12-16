@@ -84,9 +84,13 @@
 
   // ---- SAVE FUNCTIONS ---- 
 
-  function persistForm() {
+  function persistForm(saveReason) {
     const autosave = buildAutosavePayload()
     if (!autosave) return Promise.resolve(null)
+
+    if (saveReason) {
+      autosave.payload.append('saveReason', saveReason)
+    }
 
     document.dispatchEvent(new CustomEvent('autosave'))
 
@@ -112,6 +116,8 @@
 
     const autosave = buildAutosavePayload()
     if (!autosave) return
+
+    autosave.payload.append('saveReason', 'page-leave')
 
     const csrfToken = getCsrfToken()
     if (!csrfToken) return
@@ -156,7 +162,7 @@
     event.preventDefault()
 
     // Attempt save, but always continue logout
-    persistForm()
+    persistForm('sign-out')
       .then(async response => {
         const text = await response.text()
         if (response.ok) {

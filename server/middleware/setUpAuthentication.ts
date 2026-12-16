@@ -5,6 +5,7 @@ import flash from 'connect-flash'
 import config from '../config'
 import auth from '../authentication/auth'
 import { clearReturnToCookie, readReturnToCookie, safeReturnTo } from '../utils/returnTo'
+import { AuditAction, AuditOutcome, extractPsrIdFromRequest, getAuditUserId, logAuditEvent } from '../utils/logging'
 
 const router = express.Router()
 
@@ -35,6 +36,44 @@ export function handleSignInCallbackResult(req: Request, res: Response, next: Ne
   }
 }
 
+export function handleSignOut(req: Request, res: Response, next: NextFunction): void {
+  const authSignOutUrl = `${config.apis.hmppsAuth.externalUrl}/sign-out?client_id=${config.apis.hmppsAuth.apiClientId}&redirect_uri=${config.domain}`
+  if (!req.user) {
+    res.redirect(authSignOutUrl)
+    return
+  }
+
+  const psrId = extractPsrIdFromRequest(req)
+  // Read before req.logout(), which clears req.user in Passport 0.7+
+  const userId = getAuditUserId(req)
+  const auditLogout = (outcome: string, statusCode: number, responseMessage: string): void => {
+    logAuditEvent(
+      req,
+      { userId, psrId, action: AuditAction.Logout, outcome, statusCode, responseMessage },
+      outcome === AuditOutcome.Success ? 'User logged out' : 'User logout failed'
+    )
+  }
+
+  req.logout(err => {
+    if (err) {
+      auditLogout(AuditOutcome.Failure, 500, err.message || 'Failed to log out of the application')
+      next(err)
+      return
+    }
+
+    req.session.destroy(destroyErr => {
+      if (destroyErr) {
+        auditLogout(AuditOutcome.Failure, 500, destroyErr.message || 'Failed to destroy the user session')
+        next(destroyErr)
+        return
+      }
+
+      auditLogout(AuditOutcome.Success, 302, 'User logged out successfully')
+      res.redirect(authSignOutUrl)
+    })
+  })
+}
+
 export default function setUpAuth(): Router {
   auth.init()
 
@@ -54,16 +93,8 @@ export default function setUpAuth(): Router {
   )
 
   const authUrl = config.apis.hmppsAuth.externalUrl
-  const authSignOutUrl = `${authUrl}/sign-out?client_id=${config.apis.hmppsAuth.apiClientId}&redirect_uri=${config.domain}`
 
-  router.use('/sign-out', (req, res, next) => {
-    if (req.user) {
-      req.logout(err => {
-        if (err) return next(err)
-        return req.session.destroy(() => res.redirect(authSignOutUrl))
-      })
-    } else res.redirect(authSignOutUrl)
-  })
+  router.use('/sign-out', handleSignOut)
 
   router.use('/account-details', (req, res) => {
     res.redirect(`${authUrl}/account-details`)

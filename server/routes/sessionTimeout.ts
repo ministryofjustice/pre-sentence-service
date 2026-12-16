@@ -2,6 +2,7 @@ import express, { Router } from 'express'
 import config from '../config'
 import formatDuration from '../utils/formatDuration'
 import { readReturnToCookie, safeReturnTo, writeReturnToCookie } from '../utils/returnTo'
+import { AuditAction, AuditOutcome, extractPsrId, extractPsrIdFromRequest, logAuditEvent } from '../utils/logging'
 
 export default function sessionTimeoutRoutes(): Router {
   const router = express.Router()
@@ -40,11 +41,23 @@ export default function sessionTimeoutRoutes(): Router {
 
     const connectionLost = req.query.connectionLost === 'true'
     const authSignOutUrl = `${config.apis.hmppsAuth.externalUrl}/sign-out?client_id=${config.apis.hmppsAuth.apiClientId}&redirect_uri=${config.domain}`
+    const psrId = extractPsrId(returnTo) === 'unknown' ? extractPsrIdFromRequest(req) : extractPsrId(returnTo)
     writeReturnToCookie(res, returnTo, { timedOut: true, connectionLost })
-    const redirect = () => res.redirect(authSignOutUrl)
+    const auditLogout = (outcome: string, statusCode: number, responseMessage: string): void => {
+      logAuditEvent(
+        req,
+        { psrId, action: AuditAction.Logout, outcome, statusCode, responseMessage },
+        outcome === AuditOutcome.Success ? 'User automatically logged out' : 'Automatic logout failed'
+      )
+    }
+    const redirect = () => {
+      auditLogout(AuditOutcome.Success, 302, 'User session timed out and logged out successfully')
+      res.redirect(authSignOutUrl)
+    }
     if (req.session) {
       req.session.regenerate(err => {
         if (err) {
+          auditLogout(AuditOutcome.Failure, 500, err.message || 'Failed to regenerate session during automatic logout')
           next(err)
           return
         }
