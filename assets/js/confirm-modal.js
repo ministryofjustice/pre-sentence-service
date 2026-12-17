@@ -7,19 +7,36 @@ document.addEventListener('DOMContentLoaded', function () {
   const confirmBtn = document.getElementById('confirm-submit')
   const cancelBtn = document.getElementById('cancel-submit')
   const closeBtn = document.getElementById('close-modal')
-  const modalContent = modal.querySelector('.govuk-modal__content')
+  const isDialogue = modal.classList.contains('govuk-modal-dialogue')
+  const modalContent = modal.querySelector(isDialogue ? '.govuk-modal-dialogue__box' : '.govuk-modal__content')
 
   let allowSubmit = false
   let triggerButton = null
 
+  function isModalOpen() {
+    return isDialogue ? modal.classList.contains('govuk-modal-dialogue--open') : !modal.hidden
+  }
+
   function openModal(submitter) {
     triggerButton = submitter
-    modal.hidden = false
+    if (isDialogue) {
+      modal.classList.add('govuk-modal-dialogue--open')
+      modalContent.setAttribute('open', '')
+      document.documentElement.classList.add('govuk-!-scroll-disabled')
+    } else {
+      modal.hidden = false
+    }
     modalContent.focus()
   }
 
   function closeModal() {
-    modal.hidden = true
+    if (isDialogue) {
+      modalContent.removeAttribute('open')
+      modal.classList.remove('govuk-modal-dialogue--open')
+      document.documentElement.classList.remove('govuk-!-scroll-disabled')
+    } else {
+      modal.hidden = true
+    }
     triggerButton?.focus()
   }
 
@@ -90,7 +107,7 @@ document.addEventListener('DOMContentLoaded', function () {
   closeBtn?.addEventListener('click', closeModal)
 
   document.addEventListener('keydown', function (event) {
-    if (modal.hidden) return
+    if (!isModalOpen()) return
 
     if (event.key === 'Escape') {
       event.preventDefault()
