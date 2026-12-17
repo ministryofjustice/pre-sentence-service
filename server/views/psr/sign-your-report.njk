@@ -35,7 +35,7 @@
                     }) }}
                 {% else %}
                     {{ govukInsetText({
-                        "text": "After you sign your report it will be available on NDelius. You'll be able to reopen, edit and resign the report until it is locked in NDelius."
+                        "text": "After you sign your report it will be available on NDelius. You will be able to reopen, edit and re-sign the report until it is locked in NDelius."
                     }) }}
                 {% endif %}
             {% else %}
@@ -108,33 +108,32 @@
     </form>
 
     {% if featureUnlockedSigning %}
-        <div class="govuk-modal" id="confirm-modal" hidden>
-            <div class="govuk-modal__overlay"></div>
-            <div class="govuk-modal__content govuk-width-container"
-                tabindex="-1"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="confirm-title"
-                aria-describedby="confirm-message">
-                <button type="button" id="close-modal" class="govuk-modal__close button-as-link" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-                <h2 id="confirm-title" class="govuk-heading-m">Are you ready to sign your report?</h2>
-                <p id="confirm-message" class="govuk-body">Your report will be available on NDelius. You can reopen and edit it until it is locked in NDelius.</p>
-                <div class="govuk-button-group">
-                    <button
-                        id="confirm-submit"
-                        type="button"
-                        class="govuk-button govuk-!-margin-bottom-0 govuk-!-margin-right-6"
-                    >
-                        Sign
-                    </button>
+        <div class="govuk-modal-dialogue" id="confirm-modal">
+            <div class="govuk-modal-dialogue__wrapper">
+                <dialog class="govuk-modal-dialogue__box"
+                        tabindex="-1"
+                        aria-modal="true"
+                        aria-labelledby="confirm-title">
+                    <div class="govuk-modal-dialogue__header">
+                        <button type="button" id="close-modal" class="govuk-modal-dialogue__close" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="govuk-modal-dialogue__content">
+                        <h2 id="confirm-title" class="govuk-modal-dialogue__heading govuk-heading-l">Are you ready to sign your report?</h2>
+                        <div class="govuk-button-group">
+                            <button id="confirm-submit" type="button" class="govuk-button govuk-!-margin-bottom-0">
+                                Sign
+                            </button>
 
-                    <button type="button" id="cancel-submit" class="govuk-link button-as-link">
-                        Cancel
-                    </button>
-                </div>
+                            <button type="button" id="cancel-submit" class="govuk-link button-as-link">
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                </dialog>
             </div>
+            <div class="govuk-modal-dialogue__backdrop"></div>
         </div>
     {% else %}
         <div class="govuk-modal" id="confirm-modal" hidden>

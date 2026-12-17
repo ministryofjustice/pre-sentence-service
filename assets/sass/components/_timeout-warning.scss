@@ -57,6 +57,29 @@ $govuk-dialogue-width: 640px;
   background-color: govuk-colour("black");
 }
 
+.govuk-modal-dialogue__close {
+  @include govuk-font($size: 24, $weight: bold);
+  float: right;
+  min-height: 40px;
+  padding: 0 govuk-spacing(3);
+  border: 0;
+  color: govuk-colour("white");
+  background: none;
+  cursor: pointer;
+
+  &:hover {
+    color: govuk-colour("black");
+    background: govuk-colour("light-grey");
+  }
+
+  &:focus {
+    outline: $govuk-focus-width solid $govuk-focus-colour;
+    outline-offset: 0;
+    color: govuk-colour("black");
+    background: $govuk-focus-colour;
+  }
+}
+
 .govuk-modal-dialogue__content {
   @include govuk-font($size: 19);
   @include govuk-responsive-padding(6);

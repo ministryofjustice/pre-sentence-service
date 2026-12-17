@@ -83,7 +83,7 @@ describe('publish-report.njk', () => {
       mockConfig.features.unlockedSigning = true
     })
 
-    it('renders a govuk-panel confirmation with title "Pre-sentence report completed", name, CRN, and the date as "28 October 2026"', () => {
+    it('renders a govuk-panel confirmation with the date in the title and name plus bold CRN in the body', () => {
       const res = render({
         name: 'John Smith',
         crn: 'X123456',
@@ -93,8 +93,8 @@ describe('publish-report.njk', () => {
       })
 
       expect(res).toContain('govuk-panel govuk-panel--confirmation')
-      expect(res).toContain('Pre-sentence report completed')
-      expect(res).toContain('John Smith<br>CRN: X123456<br>28 October 2026')
+      expect(res).toContain('Pre-sentence report completed<br>28 October 2026')
+      expect(res).toContain('John Smith<br><strong>CRN: X123456</strong>')
       expect(res).not.toContain('psr-complete-card')
     })
 
@@ -115,7 +115,7 @@ describe('publish-report.njk', () => {
       expect(res).not.toContain('This PSR is now published on NDelius. It is locked and cannot be edited.')
     })
 
-    it('renders heading "If you need to upload your report to other systems" and link lines ending with full stops incl. "(opens in new tab)."', () => {
+    it('renders heading "If you need to upload your report to other systems" and links with "(opens in a new tab)" inside the link and the full stop outside', () => {
       const res = render({
         name: 'John Smith',
         crn: 'X123456',
@@ -127,8 +127,8 @@ describe('publish-report.njk', () => {
       const textOnly = res.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
       expect(res).toContain('If you need to upload your report to other systems')
-      expect(textOnly).toContain('Go to Common Platform (opens in new tab).')
-      expect(textOnly).toContain('Go to Digital Case System (opens in new tab).')
+      expect(res).toContain('Go to Common Platform (opens in a new tab)</a>.')
+      expect(res).toContain('Go to Digital Case System (opens in a new tab)</a>.')
       expect(textOnly).toContain('Download the completed PSR to share with the court.')
     })
 
