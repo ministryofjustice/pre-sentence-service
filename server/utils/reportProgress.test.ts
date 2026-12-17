@@ -38,7 +38,7 @@ describe('reportProgress', () => {
         custodialSentenceConsideration: 'not-threshold',
         sourcesOfInformation: 'cps_summary',
         signReportName: 'Officer Name',
-        professionalStatus: 'probation service officer',
+        professionalStatus: 'probation services officer',
       },
       availableSourcesOfInformation,
       v1Pages

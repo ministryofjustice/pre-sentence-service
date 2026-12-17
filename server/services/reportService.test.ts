@@ -68,8 +68,67 @@ describe('ReportService.submitReport', () => {
       expect.objectContaining({ submittedAt: expect.any(Date), status: ReportStatus.COMPLETED }),
       txManager
     )
-    expect(eventService.sendReportEvent).toHaveBeenCalledTimes(1)
+    expect(eventService.sendReportEvent).toHaveBeenCalledTimes(2)
     expect(result).toBe(mockStamped)
+  })
+
+  it('publishes a completed event with the same payload alongside the created event', async () => {
+    eventService.sendReportEvent.mockResolvedValue({} as never)
+
+    await reportService.submitReport('r1', eventService, {
+      eventNumber: 'r1',
+      crn: 'X1',
+      reportStatus: 'created',
+      username: 'u',
+      pdfUrl: 'https://example.com/pdf',
+    })
+
+    expect(eventService.sendReportEvent).toHaveBeenCalledTimes(2)
+    expect(eventService.sendReportEvent).toHaveBeenNthCalledWith(1, {
+      reportId: 'r1',
+      eventNumber: 'r1',
+      crn: 'X1',
+      reportStatus: 'created',
+      username: 'u',
+      pdfUrl: 'https://example.com/pdf',
+    })
+    expect(eventService.sendReportEvent).toHaveBeenNthCalledWith(2, {
+      reportId: 'r1',
+      eventNumber: 'r1',
+      crn: 'X1',
+      reportStatus: 'completed',
+      username: 'u',
+      pdfUrl: 'https://example.com/pdf',
+    })
+  })
+
+  it('rolls back status and submittedAt when the completed event fails after the created event succeeded', async () => {
+    jest.useFakeTimers()
+    eventService.sendReportEvent.mockResolvedValueOnce({} as never).mockRejectedValue(new Error('SNS down'))
+
+    const promise = reportService
+      .submitReport('r1', eventService, {
+        eventNumber: 'r1',
+        crn: 'X1',
+        reportStatus: 'created',
+        username: 'u',
+      })
+      .catch(e => e)
+
+    await jest.runAllTimersAsync()
+    const result = await promise
+
+    expect(result).toBeInstanceOf(Error)
+    expect(reportDetailsService.updateReportDetails).toHaveBeenLastCalledWith(
+      'r1',
+      {
+        submittedAt: null,
+        status: ReportStatus.STARTED,
+      },
+      txManager
+    )
+    expect(reportStatusHistoryService.removeStatusChange).toHaveBeenCalledWith('h1', txManager)
+    jest.useRealTimers()
   })
 
   it('stamps submittedAt and sets status COMPLETED, recording previous -> COMPLETED history with eventData.username', async () => {

@@ -1,5 +1,4 @@
 import express from 'express'
-import fs from 'fs'
 import nunjucks from 'nunjucks'
 import path from 'path'
 
@@ -64,13 +63,29 @@ describe('reports/psr.njk completed timestamp', () => {
     ;(env as unknown as { loaders: nunjucks.Loader[] }).loaders.push(rootLoader)
   })
 
-  it('includes "Date and time completed: 28 October 2026 at 14:02" when flag on and reportSubmittedAt set', () => {
+  it('shows "Date and time completed:" with the long date and time in Completion details when flag on and reportSubmittedAt set', () => {
     mockConfig.features.unlockedSigning = true
 
     const res = render({ ...baseData, reportSubmittedAt: '2026-10-28T14:02:00Z' })
 
     expect(res).toContain('Date and time completed:')
     expect(res).toContain('28 October 2026 at 14:02')
+    expect(res).not.toContain('Date submitted:')
+    expect(res.indexOf('Date and time completed:')).toBeGreaterThan(res.indexOf('Completion details'))
+  })
+
+  it('renders the submitted date and UK time in completion details when the flag is off', () => {
+    mockConfig.features.unlockedSigning = false
+
+    const res = render({ ...baseData, reportSubmittedAt: '2026-09-21T13:02:00Z' })
+
+    expect(res).toMatch(/Date submitted:<\/h3>\s*<p class="govuk-body-s">\s*21 September 2026 at 14:02\s*<\/p>/)
+  })
+
+  it('retains the placeholder when the report has not been submitted', () => {
+    const res = render({ ...baseData, reportSubmittedAt: null })
+
+    expect(res).toMatch(/Date submitted:<\/h3>\s*<p class="govuk-body-s">\s*DD\/MM\/YYYY\s*<\/p>/)
   })
 
   it('includes the case reference number when provided', () => {
@@ -79,55 +94,33 @@ describe('reports/psr.njk completed timestamp', () => {
     expect(res).toContain('Case reference number (CRN): </strong>X123456')
   })
 
-  it('omits the heading when reportSubmittedAt is null (reopened/unsigned) even if the flag is on', () => {
+  it('falls back to "Date submitted:" with the placeholder when reportSubmittedAt is null (reopened/unsigned) even if the flag is on', () => {
     mockConfig.features.unlockedSigning = true
 
     const res = render({ ...baseData, reportSubmittedAt: null })
 
     expect(res).not.toContain('Date and time completed:')
+    expect(res).toContain('Date submitted:')
+    expect(res).toContain('DD/MM/YYYY')
   })
 
-  it('omits the heading when the flag is off, even if reportSubmittedAt is set', () => {
+  it('keeps "Date submitted:" with the long date and time when the flag is off, even if reportSubmittedAt is set', () => {
     mockConfig.features.unlockedSigning = false
 
     const res = render({ ...baseData, reportSubmittedAt: '2026-10-28T14:02:00Z' })
 
     expect(res).not.toContain('Date and time completed:')
+    expect(res).toContain('Date submitted:')
+    expect(res).toContain('28 October 2026 at 14:02')
   })
 
-  it('renders byte-for-byte identical output flag-off whether or not reportSubmittedAt is set', () => {
-    mockConfig.features.unlockedSigning = false
+  it('does not render the completed timestamp in the intro above the defendant details', () => {
+    mockConfig.features.unlockedSigning = true
 
-    const withSubmittedAt = render({ ...baseData, reportSubmittedAt: '2026-10-28T14:02:00Z' })
-    const withoutSubmittedAt = render({ ...baseData, reportSubmittedAt: null })
+    const res = render({ ...baseData, reportSubmittedAt: '2026-10-28T14:02:00Z' })
 
-    expect(withSubmittedAt).not.toContain('Date and time completed:')
-    expect(withoutSubmittedAt).not.toContain('Date and time completed:')
-  })
-
-  it('renders byte-for-byte identical flag-off output to the template without the completed-timestamp block', () => {
-    const source = fs.readFileSync(path.join(__dirname, 'psr.njk'), 'utf8')
-    const baselineSource = source.replace(
-      /\n\s*\{%- if featureUnlockedSigning and data\.reportSubmittedAt %\}[\s\S]*?\{%- endif %\}/,
-      ''
-    )
-    expect(baselineSource).not.toBe(source)
-    expect(baselineSource).not.toContain('Date and time completed:')
-
-    const renderSource = (src: string, data: Record<string, unknown>) =>
-      new nunjucks.Template(src, env, path.join(__dirname, 'psr.njk'), true).render({
-        preSentenceUrl: 'https://example.com',
-        featureUnlockedSigning: mockConfig.features.unlockedSigning,
-        data,
-      })
-
-    mockConfig.features.unlockedSigning = false
-    const data = { ...baseData, reportSubmittedAt: '2026-10-28T14:02:00Z' }
-
-    expect(renderSource(source, data)).toBe(renderSource(baselineSource, data))
-    expect(renderSource(source, { ...baseData, reportSubmittedAt: null })).toBe(
-      renderSource(baselineSource, { ...baseData, reportSubmittedAt: null })
-    )
+    expect(res.indexOf('Date and time completed:')).toBeGreaterThan(res.indexOf('Defendant details'))
+    expect(res).not.toMatch(/pdf-secondary-text">Date and time completed:/)
   })
 
   describe('offence analysis', () => {
@@ -144,7 +137,7 @@ describe('reports/psr.njk completed timestamp', () => {
       expect(res).toContain('15/01/2026')
     })
 
-    it('renders an empty date cell when the main offence has no date', () => {
+    it('omits the date separator when the main offence has no date', () => {
       const withDate = render({
         ...baseData,
         offenceData: {
@@ -162,10 +155,10 @@ describe('reports/psr.njk completed timestamp', () => {
 
       expect(withDate).toContain('15/01/2026')
       expect(withoutDate).not.toContain('15/01/2026')
-      expect(withoutDate).toContain('Burglary')
+      expect(withoutDate).toContain('>Burglary</p>')
     })
 
-    it('renders additional offence descriptions and dates, with an empty cell when a date is absent', () => {
+    it('renders additional offence descriptions and dates without a separate date column', () => {
       const res = render({
         ...baseData,
         offenceData: {
@@ -177,12 +170,13 @@ describe('reports/psr.njk completed timestamp', () => {
         },
       })
 
-      expect(res).toContain('Theft from a shop')
-      expect(res).toContain('10/02/2026')
-      expect(res).toContain('Common assault')
+      expect(res).toContain('Theft from a shop - 10/02/2026</p>')
+      expect(res).toContain('>Common assault</p>')
+      expect(res).not.toContain('Date of offence')
+      expect(res).not.toContain('<table')
     })
 
-    it('does not render "No additional offences" or extra rows when additionalOffences is empty', () => {
+    it('omits the additional offences heading when there are no additional offences', () => {
       const res = render({
         ...baseData,
         offenceData: {
@@ -192,6 +186,24 @@ describe('reports/psr.njk completed timestamp', () => {
       })
 
       expect(res).not.toContain('No additional offences')
+      expect(res).not.toContain('Additional offences')
+    })
+
+    it('uses the required heading hierarchy and preserves multiline freeform text', () => {
+      const res = render({
+        ...baseData,
+        offenceData: {
+          mainOffence: { description: 'First line\n  Second line <edited>', date: '2026-09-08' },
+          additionalOffences: [{ description: 'Additional line one\nAdditional line two' }],
+        },
+      })
+
+      expect(res).toMatch(/<h2[^>]*>Offence analysis<\/h2>\s*<h3[^>]*>Offences under consideration<\/h3>/)
+      expect(res).toMatch(/<h4[^>]*>Main offence<\/h4>/)
+      expect(res).toContain('First line\n  Second line &lt;edited&gt; - 08/09/2026</p>')
+      expect(res).toMatch(/<h4[^>]*>Additional offences<\/h4>/)
+      expect(res).toContain('Additional line one\nAdditional line two</p>')
+      expect(res).toMatch(/class="govuk-body-s pdf-offence-text"/)
     })
   })
 })

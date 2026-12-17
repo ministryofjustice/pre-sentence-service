@@ -83,7 +83,7 @@ describe('EditOffencesController', () => {
   })
 
   describe('GET', () => {
-    it('renders psr/edit-offences with data.editOffences built from stored offences', async () => {
+    it('renders psr/edit-offences with combined "description - date" lines built from stored offences', async () => {
       mockEnsureStoredOffences.mockResolvedValue(storedOffences)
 
       await controller.get(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
@@ -98,15 +98,31 @@ describe('EditOffencesController', () => {
         expect.objectContaining({
           data: expect.objectContaining({
             editOffences: {
-              mainOffenceDescription: 'Criminal damage to property',
-              mainOffenceDate: '2024-04-12',
-              mainOffenceCode: '03001',
-              additionalOffences: [
-                { description: 'Assault on emergency worker', date: '2024-04-12', code: '02004' },
-                { description: 'Possession of class A drugs', date: '2024-04-13', code: '06001' },
-              ],
+              mainOffence: 'Criminal damage to property - 12/04/2024',
+              additionalOffences: 'Assault on emergency worker - 12/04/2024\nPossession of class A drugs - 13/04/2024',
             },
             offencesAvailable: true,
+          }),
+        })
+      )
+    })
+
+    it('omits the date suffix for offences without a date', async () => {
+      mockEnsureStoredOffences.mockResolvedValue({
+        mainOffence: { description: 'Criminal damage to property' },
+        additionalOffences: [{ description: 'Common assault' }],
+      })
+
+      await controller.get(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
+
+      expect(mockResponse.render).toHaveBeenCalledWith(
+        'psr/edit-offences',
+        expect.objectContaining({
+          data: expect.objectContaining({
+            editOffences: {
+              mainOffence: 'Criminal damage to property',
+              additionalOffences: 'Common assault',
+            },
           }),
         })
       )
@@ -139,135 +155,73 @@ describe('EditOffencesController', () => {
   })
 
   describe('POST save', () => {
-    it('calls updateReportOffences with offences built from the body and redirects to offence-analysis', async () => {
+    it('saves each textarea line as an offence description and redirects to offence-analysis', async () => {
       mockRequest.body = {
-        action: 'save',
-        mainOffenceDescription: 'Criminal damage to property',
-        mainOffenceDate: '2024-04-12',
-        mainOffenceCode: '03001',
-        additionalOffenceDescription: ['Assault on emergency worker', 'Possession of class A drugs'],
-        additionalOffenceDate: ['2024-04-12', '2024-04-13'],
-        additionalOffenceCode: ['02004', '06001'],
+        mainOffence: 'Criminal damage to property - 12/04/2024',
+        additionalOffences: 'Assault on emergency worker - 12/04/2024\nPossession of class A drugs - 13/04/2024',
       }
 
       await controller.post(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
 
       expect(mockReportService.updateReportOffences).toHaveBeenCalledWith('report-123', {
-        mainOffence: { description: 'Criminal damage to property', date: '2024-04-12', code: '03001' },
+        mainOffence: { description: 'Criminal damage to property - 12/04/2024' },
         additionalOffences: [
-          { description: 'Assault on emergency worker', date: '2024-04-12', code: '02004' },
-          { description: 'Possession of class A drugs', date: '2024-04-13', code: '06001' },
+          { description: 'Assault on emergency worker - 12/04/2024' },
+          { description: 'Possession of class A drugs - 13/04/2024' },
         ],
       })
       expect(mockResponse.redirect).toHaveBeenCalledWith('/psr/report-123/offence-analysis')
     })
 
-    it('preserves form order and drops blank additional descriptions, trims main description', async () => {
+    it('preserves line order, trims lines and drops blank lines', async () => {
       mockRequest.body = {
-        mainOffenceDescription: '  Criminal damage to property  ',
-        mainOffenceDate: '2024-04-12',
-        mainOffenceCode: '03001',
-        additionalOffenceDescription: ['Possession of class A drugs', '', 'Assault on emergency worker'],
-        additionalOffenceDate: ['2024-04-13', '', '2024-04-12'],
-        additionalOffenceCode: ['06001', '', '02004'],
-      }
-
-      await controller.post(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
-
-      expect(mockReportService.updateReportOffences).toHaveBeenCalledWith('report-123', {
-        mainOffence: { description: 'Criminal damage to property', date: '2024-04-12', code: '03001' },
-        additionalOffences: [
-          { description: 'Possession of class A drugs', date: '2024-04-13', code: '06001' },
-          { description: 'Assault on emergency worker', date: '2024-04-12', code: '02004' },
-        ],
-      })
-    })
-
-    it('handles a single additional offence submitted as a plain string rather than an array', async () => {
-      mockRequest.body = {
-        mainOffenceDescription: 'Criminal damage to property',
-        mainOffenceDate: '2024-04-12',
-        mainOffenceCode: '03001',
-        additionalOffenceDescription: 'Assault on emergency worker',
-        additionalOffenceDate: '2024-04-12',
-        additionalOffenceCode: '02004',
-      }
-
-      await controller.post(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
-
-      expect(mockReportService.updateReportOffences).toHaveBeenCalledWith('report-123', {
-        mainOffence: { description: 'Criminal damage to property', date: '2024-04-12', code: '03001' },
-        additionalOffences: [{ description: 'Assault on emergency worker', date: '2024-04-12', code: '02004' }],
-      })
-      expect(mockResponse.redirect).toHaveBeenCalledWith('/psr/report-123/offence-analysis')
-    })
-
-    it('omits date and code keys when the submitted hidden fields are blank', async () => {
-      mockRequest.body = {
-        mainOffenceDescription: 'Criminal damage to property',
-        mainOffenceDate: '',
-        mainOffenceCode: '',
-        additionalOffenceDescription: ['Assault on emergency worker'],
-        additionalOffenceDate: [''],
-        additionalOffenceCode: [''],
+        mainOffence: '  Criminal damage to property  ',
+        additionalOffences: '\n  Second offence  \n\nFirst offence\n   \n',
       }
 
       await controller.post(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
 
       expect(mockReportService.updateReportOffences).toHaveBeenCalledWith('report-123', {
         mainOffence: { description: 'Criminal damage to property' },
-        additionalOffences: [{ description: 'Assault on emergency worker' }],
+        additionalOffences: [{ description: 'Second offence' }, { description: 'First offence' }],
       })
     })
 
-    it('trims additional offence descriptions before saving', async () => {
+    it('saves an empty additional offences list when the textarea is empty', async () => {
       mockRequest.body = {
-        mainOffenceDescription: 'Criminal damage to property',
-        mainOffenceDate: '2024-04-12',
-        mainOffenceCode: '03001',
-        additionalOffenceDescription: ['  Assault on emergency worker  ', '   '],
-        additionalOffenceDate: ['2024-04-12', ''],
-        additionalOffenceCode: ['02004', ''],
+        mainOffence: 'Criminal damage to property',
+        additionalOffences: '',
       }
 
       await controller.post(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
 
       expect(mockReportService.updateReportOffences).toHaveBeenCalledWith('report-123', {
-        mainOffence: { description: 'Criminal damage to property', date: '2024-04-12', code: '03001' },
-        additionalOffences: [{ description: 'Assault on emergency worker', date: '2024-04-12', code: '02004' }],
-      })
-    })
-
-    it('saves offences and redirects even when the report has no stored offences snapshot', async () => {
-      mockReportService.getReportById = jest.fn().mockResolvedValue({ ...mockReport, offences: null })
-      mockRequest.body = {
-        mainOffenceDescription: 'Criminal damage to property',
-        mainOffenceDate: '2024-04-12',
-        mainOffenceCode: '03001',
-        additionalOffenceDescription: [],
-        additionalOffenceDate: [],
-        additionalOffenceCode: [],
-      }
-
-      await controller.post(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
-
-      expect(mockReportService.updateReportOffences).toHaveBeenCalledWith('report-123', {
-        mainOffence: { description: 'Criminal damage to property', date: '2024-04-12', code: '03001' },
+        mainOffence: { description: 'Criminal damage to property' },
         additionalOffences: [],
       })
       expect(mockResponse.redirect).toHaveBeenCalledWith('/psr/report-123/offence-analysis')
     })
 
-    it('re-renders with saveError and the entered values when updateReportOffences fails', async () => {
-      mockReportService.updateReportOffences = jest.fn().mockRejectedValue(new Error('database unavailable'))
+    it('handles CRLF line endings from the textarea', async () => {
       mockRequest.body = {
-        mainOffenceDescription: 'Criminal damage to property',
-        mainOffenceDate: '2024-04-12',
-        mainOffenceCode: '03001',
-        additionalOffenceDescription: ['Assault on emergency worker'],
-        additionalOffenceDate: ['2024-04-12'],
-        additionalOffenceCode: ['02004'],
+        mainOffence: 'Criminal damage to property',
+        additionalOffences: 'First offence\r\nSecond offence',
       }
+
+      await controller.post(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
+
+      expect(mockReportService.updateReportOffences).toHaveBeenCalledWith('report-123', {
+        mainOffence: { description: 'Criminal damage to property' },
+        additionalOffences: [{ description: 'First offence' }, { description: 'Second offence' }],
+      })
+    })
+
+    it('re-renders with saveError and the entered values when updateReportOffences fails', async () => {
+      mockRequest.body = {
+        mainOffence: 'Criminal damage to property',
+        additionalOffences: 'First offence',
+      }
+      mockReportService.updateReportOffences = jest.fn().mockRejectedValue(new Error('db down'))
 
       await controller.post(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
 
@@ -277,12 +231,9 @@ describe('EditOffencesController', () => {
         expect.objectContaining({
           data: expect.objectContaining({
             saveError: true,
-            offencesAvailable: true,
             editOffences: {
-              mainOffenceDescription: 'Criminal damage to property',
-              mainOffenceDate: '2024-04-12',
-              mainOffenceCode: '03001',
-              additionalOffences: [{ description: 'Assault on emergency worker', date: '2024-04-12', code: '02004' }],
+              mainOffence: 'Criminal damage to property',
+              additionalOffences: 'First offence',
             },
           }),
         })
@@ -291,16 +242,11 @@ describe('EditOffencesController', () => {
   })
 
   describe('POST invalid', () => {
-    it('rejects an empty main offence, re-renders without persisting', async () => {
+    it('rejects an empty main offence, re-renders with the error and persists nothing', async () => {
       mockRequest.body = {
-        mainOffenceDescription: '',
-        mainOffenceDate: '2024-04-12',
-        mainOffenceCode: '03001',
-        additionalOffenceDescription: [],
-        additionalOffenceDate: [],
-        additionalOffenceCode: [],
+        mainOffence: '',
+        additionalOffences: 'First offence',
       }
-      mockEnsureStoredOffences.mockResolvedValue(storedOffences)
 
       await controller.post(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
 
@@ -309,14 +255,17 @@ describe('EditOffencesController', () => {
       expect(mockResponse.render).toHaveBeenCalledWith(
         'psr/edit-offences',
         expect.objectContaining({
-          data: expect.objectContaining({
-            offencesAvailable: true,
-          }),
           formValidation: expect.objectContaining({
             isValid: false,
             errors: expect.objectContaining({
-              mainOffenceDescription: 'You must include a Main Offence',
+              mainOffence: 'You must include a main offence',
             }),
+          }),
+          data: expect.objectContaining({
+            editOffences: {
+              mainOffence: '',
+              additionalOffences: 'First offence',
+            },
           }),
         })
       )
@@ -324,159 +273,21 @@ describe('EditOffencesController', () => {
 
     it('rejects a whitespace-only main offence', async () => {
       mockRequest.body = {
-        mainOffenceDescription: '   ',
-        mainOffenceDate: '2024-04-12',
-        mainOffenceCode: '03001',
-        additionalOffenceDescription: [],
-        additionalOffenceDate: [],
-        additionalOffenceCode: [],
+        mainOffence: '   ',
+        additionalOffences: '',
       }
-      mockEnsureStoredOffences.mockResolvedValue(storedOffences)
 
       await controller.post(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
 
       expect(mockReportService.updateReportOffences).not.toHaveBeenCalled()
-      expect(mockResponse.redirect).not.toHaveBeenCalled()
       expect(mockResponse.render).toHaveBeenCalledWith(
         'psr/edit-offences',
         expect.objectContaining({
-          data: expect.objectContaining({
-            offencesAvailable: true,
-          }),
           formValidation: expect.objectContaining({
             isValid: false,
             errors: expect.objectContaining({
-              mainOffenceDescription: 'You must include a Main Offence',
+              mainOffence: 'You must include a main offence',
             }),
-          }),
-        })
-      )
-    })
-  })
-
-  describe('POST action=addOffence', () => {
-    it('re-renders with one extra blank additional offence and persists nothing', async () => {
-      mockRequest.body = {
-        action: 'addOffence',
-        mainOffenceDescription: 'Criminal damage to property',
-        mainOffenceDate: '2024-04-12',
-        mainOffenceCode: '03001',
-        additionalOffenceDescription: ['Assault on emergency worker'],
-        additionalOffenceDate: ['2024-04-12'],
-        additionalOffenceCode: ['02004'],
-      }
-      mockEnsureStoredOffences.mockResolvedValue(storedOffences)
-
-      await controller.post(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
-
-      expect(mockReportService.updateReportOffences).not.toHaveBeenCalled()
-      expect(mockResponse.redirect).not.toHaveBeenCalled()
-      expect(mockResponse.render).toHaveBeenCalledWith(
-        'psr/edit-offences',
-        expect.objectContaining({
-          data: expect.objectContaining({
-            editOffences: expect.objectContaining({
-              additionalOffences: [
-                { description: 'Assault on emergency worker', date: '2024-04-12', code: '02004' },
-                { description: '', date: '', code: '' },
-              ],
-            }),
-            offencesAvailable: true,
-          }),
-        })
-      )
-    })
-  })
-
-  describe('POST removeOffence', () => {
-    it('re-renders without the removed index and persists nothing', async () => {
-      mockRequest.body = {
-        removeOffence: '1',
-        mainOffenceDescription: 'Criminal damage to property',
-        mainOffenceDate: '2024-04-12',
-        mainOffenceCode: '03001',
-        additionalOffenceDescription: ['Assault on emergency worker', 'Possession of class A drugs'],
-        additionalOffenceDate: ['2024-04-12', '2024-04-13'],
-        additionalOffenceCode: ['02004', '06001'],
-      }
-      mockEnsureStoredOffences.mockResolvedValue(storedOffences)
-
-      await controller.post(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
-
-      expect(mockReportService.updateReportOffences).not.toHaveBeenCalled()
-      expect(mockResponse.redirect).not.toHaveBeenCalled()
-      expect(mockResponse.render).toHaveBeenCalledWith(
-        'psr/edit-offences',
-        expect.objectContaining({
-          data: expect.objectContaining({
-            editOffences: expect.objectContaining({
-              additionalOffences: [{ description: 'Assault on emergency worker', date: '2024-04-12', code: '02004' }],
-            }),
-            offencesAvailable: true,
-          }),
-        })
-      )
-    })
-
-    it('ignores an invalid remove index that is out of range', async () => {
-      mockRequest.body = {
-        removeOffence: '99',
-        mainOffenceDescription: 'Criminal damage to property',
-        mainOffenceDate: '2024-04-12',
-        mainOffenceCode: '03001',
-        additionalOffenceDescription: ['Assault on emergency worker', 'Possession of class A drugs'],
-        additionalOffenceDate: ['2024-04-12', '2024-04-13'],
-        additionalOffenceCode: ['02004', '06001'],
-      }
-      mockEnsureStoredOffences.mockResolvedValue(storedOffences)
-
-      await controller.post(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
-
-      expect(mockReportService.updateReportOffences).not.toHaveBeenCalled()
-      expect(mockResponse.redirect).not.toHaveBeenCalled()
-      expect(mockResponse.render).toHaveBeenCalledWith(
-        'psr/edit-offences',
-        expect.objectContaining({
-          data: expect.objectContaining({
-            editOffences: expect.objectContaining({
-              additionalOffences: [
-                { description: 'Assault on emergency worker', date: '2024-04-12', code: '02004' },
-                { description: 'Possession of class A drugs', date: '2024-04-13', code: '06001' },
-              ],
-            }),
-            offencesAvailable: true,
-          }),
-        })
-      )
-    })
-
-    it('ignores a non-numeric remove index', async () => {
-      mockRequest.body = {
-        removeOffence: 'abc',
-        mainOffenceDescription: 'Criminal damage to property',
-        mainOffenceDate: '2024-04-12',
-        mainOffenceCode: '03001',
-        additionalOffenceDescription: ['Assault on emergency worker', 'Possession of class A drugs'],
-        additionalOffenceDate: ['2024-04-12', '2024-04-13'],
-        additionalOffenceCode: ['02004', '06001'],
-      }
-      mockEnsureStoredOffences.mockResolvedValue(storedOffences)
-
-      await controller.post(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
-
-      expect(mockReportService.updateReportOffences).not.toHaveBeenCalled()
-      expect(mockResponse.redirect).not.toHaveBeenCalled()
-      expect(mockResponse.render).toHaveBeenCalledWith(
-        'psr/edit-offences',
-        expect.objectContaining({
-          data: expect.objectContaining({
-            editOffences: expect.objectContaining({
-              additionalOffences: [
-                { description: 'Assault on emergency worker', date: '2024-04-12', code: '02004' },
-                { description: 'Possession of class A drugs', date: '2024-04-13', code: '06001' },
-              ],
-            }),
-            offencesAvailable: true,
           }),
         })
       )

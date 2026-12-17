@@ -192,33 +192,33 @@ describe('Route Handlers - API', () => {
       })
   })
 
-  it('PUT /v1/report/:id/lock returns 200 { id, status: LOCKED }', () => {
+  it('PUT /v1/report/lock/:id returns 200 { id, status: LOCKED }', () => {
     mockLockReport.mockResolvedValue({ id: validUuid, status: 'LOCKED' })
 
     return request(app)
-      .put(`/api/v1/report/${validUuid}/lock`)
+      .put(`/api/v1/report/lock/${validUuid}`)
       .expect(200)
       .expect(res => {
         expect(JSON.parse(res.text)).toEqual({ id: validUuid, status: 'LOCKED' })
       })
   })
 
-  it('PUT /v1/report/:id/unlock returns 200 { id, status: COMPLETED }', () => {
+  it('PUT /v1/report/unlock/:id returns 200 { id, status: COMPLETED }', () => {
     mockUnlockReport.mockResolvedValue({ id: validUuid, status: 'COMPLETED' })
 
     return request(app)
-      .put(`/api/v1/report/${validUuid}/unlock`)
+      .put(`/api/v1/report/unlock/${validUuid}`)
       .expect(200)
       .expect(res => {
         expect(JSON.parse(res.text)).toEqual({ id: validUuid, status: 'COMPLETED' })
       })
   })
 
-  it('PUT /v1/report/:id/unlock echoes the restored status when unlock returns STARTED', () => {
+  it('PUT /v1/report/unlock/:id echoes the restored status when unlock returns STARTED', () => {
     mockUnlockReport.mockResolvedValue({ id: validUuid, status: 'STARTED' })
 
     return request(app)
-      .put(`/api/v1/report/${validUuid}/unlock`)
+      .put(`/api/v1/report/unlock/${validUuid}`)
       .expect(200)
       .expect(res => {
         expect(JSON.parse(res.text)).toEqual({ id: validUuid, status: 'STARTED' })
@@ -240,14 +240,14 @@ describe('Route Handlers - API', () => {
     const malformedId = 'not-a-uuid'
 
     await request(app)
-      .put(`/api/v1/report/${malformedId}/lock`)
+      .put(`/api/v1/report/lock/${malformedId}`)
       .expect(400)
       .expect(res => {
         expect(JSON.parse(res.text)).toEqual({ message: 'Invalid report id' })
       })
 
     await request(app)
-      .put(`/api/v1/report/${malformedId}/unlock`)
+      .put(`/api/v1/report/unlock/${malformedId}`)
       .expect(400)
       .expect(res => {
         expect(JSON.parse(res.text)).toEqual({ message: 'Invalid report id' })
@@ -266,7 +266,7 @@ describe('Route Handlers - API', () => {
     mockLockReport.mockRejectedValue(error)
 
     return request(app)
-      .put(`/api/v1/report/${validUuid}/lock`)
+      .put(`/api/v1/report/lock/${validUuid}`)
       .expect(409)
       .expect(res => {
         expect(JSON.parse(res.text)).toEqual({ message: `Report ${validUuid} is not in a COMPLETED state` })
@@ -278,7 +278,7 @@ describe('Route Handlers - API', () => {
     mockUnlockReport.mockRejectedValue(error)
 
     return request(app)
-      .put(`/api/v1/report/${validUuid}/unlock`)
+      .put(`/api/v1/report/unlock/${validUuid}`)
       .expect(404)
       .expect(res => {
         expect(JSON.parse(res.text)).toEqual({ message: `Report ${validUuid} not found` })
@@ -288,7 +288,7 @@ describe('Route Handlers - API', () => {
   it('passes the authenticated username from res.locals to the service', async () => {
     mockLockReport.mockResolvedValue({ id: validUuid, status: 'LOCKED' })
 
-    await request(app).put(`/api/v1/report/${validUuid}/lock`).expect(200)
+    await request(app).put(`/api/v1/report/lock/${validUuid}`).expect(200)
 
     expect(mockLockReport).toHaveBeenCalledWith(validUuid, 'user1')
   })

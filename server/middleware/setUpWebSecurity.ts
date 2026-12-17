@@ -12,9 +12,11 @@ export default function setUpWebSecurity(): Router {
   const ssSources = config.features.smartSurvey
     ? ['embed.smartsurvey.io', '*.smartsurvey.io', '*.smartsurvey.co.uk']
     : []
+  const ssScriptHashes = config.features.smartSurvey ? ["'sha256-GUQ5ad8JK5KmEWmROf3LZd9ge94daqNvd8xy9YS1iDw='"] : []
   const ssStyleHashes = config.features.smartSurvey ? ["'sha256-zVz/UTsO9ClSTEmrYnH6iPML/CpvgjPDGSw3j9jbPSA='"] : []
   const ssStyleSources = config.features.smartSurvey ? ['fonts.googleapis.com'] : []
   const ssFontSources = config.features.smartSurvey ? ['fonts.gstatic.com'] : []
+  const ssConnectSources = config.features.smartSurvey ? ['cdn.jsdelivr.net'] : []
 
   // Secure code best practice - see:
   // 1. https://expressjs.com/en/advanced/best-practice-security.html,
@@ -31,6 +33,7 @@ export default function setUpWebSecurity(): Router {
             'code.jquery.com',
             ...wpSources,
             ...ssSources,
+            ...ssScriptHashes,
             "'sha256-+6WnXIl4mbFTCARd8N3COQmT3bJJmo32N8q8ZSQAIcU='",
             `'nonce-${config.nonce}'`,
           ],
@@ -51,7 +54,7 @@ export default function setUpWebSecurity(): Router {
             ...ssStyleHashes,
             `'nonce-${config.nonce}'`,
           ],
-          connectSrc: ["'self'", ...wpSources, ...wpWebsocket, ...ssSources],
+          connectSrc: ["'self'", ...wpSources, ...wpWebsocket, ...ssSources, ...ssConnectSources],
           fontSrc: ["'self'", ...wpSources, ...ssSources, ...ssFontSources],
           imgSrc: ["'self'", 'data:', ...wpSources, ...ssSources],
           frameSrc: ["'self'", ...ssSources],

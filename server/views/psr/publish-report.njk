@@ -15,8 +15,8 @@
           {% from "govuk/components/panel/macro.njk" import govukPanel %}
 
           {{ govukPanel({
-            titleText: "Pre-sentence report completed",
-            html: (data.name | e) + "<br>CRN: " + (data.crn | e) + "<br>" + (data.submittedAt | formatDateLong | e)
+            titleHtml: "Pre-sentence report completed<br>" + (data.submittedAt | formatDateLong | e),
+            html: (data.name | e) + "<br><strong>CRN: " + (data.crn | e) + "</strong>"
           }) }}
 
           <p class="govuk-body">
@@ -24,7 +24,7 @@
           </p>
 
           <section class="govuk-!-margin-top-7">
-            <h2 class="govuk-heading-s govuk-!-margin-bottom-3">If you need to upload your report to other systems</h2>
+            <h2 class="govuk-heading-m govuk-!-margin-bottom-3">If you need to upload your report to other systems</h2>
 
             <ul class="govuk-list">
               <li>
@@ -34,16 +34,10 @@
                 to share with the court.
               </li>
               <li>
-                <a class="govuk-link govuk-link--no-visited-state" href="{{ data.commonPlatformUrl }}" target="_blank" rel="noreferrer noopener">
-                  Go to Common Platform
-                </a>
-                (opens in new tab).
+                <a class="govuk-link govuk-link--no-visited-state" href="{{ data.commonPlatformUrl }}" target="_blank" rel="noreferrer noopener">Go to Common Platform (opens in a new tab)</a>.
               </li>
               <li>
-                <a class="govuk-link govuk-link--no-visited-state" href="{{ data.digitalCaseSystemUrl }}" target="_blank" rel="noreferrer noopener">
-                  Go to Digital Case System
-                </a>
-                (opens in new tab).
+                <a class="govuk-link govuk-link--no-visited-state" href="{{ data.digitalCaseSystemUrl }}" target="_blank" rel="noreferrer noopener">Go to Digital Case System (opens in a new tab)</a>.
               </li>
             </ul>
           </section>

@@ -635,6 +635,7 @@ export default class ReportService {
 
     try {
       await this.publishWithRetry(eventService, { ...eventData, reportId })
+      await this.publishWithRetry(eventService, { ...eventData, reportId, reportStatus: 'completed' })
     } catch (error) {
       await dataSource.transaction(async manager => {
         await this.reportDetailsService.updateReportDetails(

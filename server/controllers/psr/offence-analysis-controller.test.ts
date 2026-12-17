@@ -172,5 +172,53 @@ describe('OffenceAnalysisController', () => {
         })
       )
     })
+
+    it('should re-render with the stored offence data when validation fails, not the fetch-failure warning state', async () => {
+      mockEnsureStoredOffences.mockResolvedValue(storedOffences)
+      mockRequest.body = {
+        offencesUnderConsideration: '',
+        offencesPattern: '',
+      }
+
+      await controller.post(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
+
+      expect(mockResponse.redirect).not.toHaveBeenCalled()
+      expect(mockEnsureStoredOffences).toHaveBeenCalled()
+      expect(mockResponse.render).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          data: expect.objectContaining({
+            offencesAvailable: true,
+            offencesData: expect.objectContaining({
+              mainOffence: { description: 'Criminal damage to property', date: '12/04/2024' },
+              additionalOffences: [
+                { description: 'Assault on emergency worker', date: '12/04/2024' },
+                { description: 'Possession of class A drugs', date: '12/04/2024' },
+              ],
+            }),
+          }),
+          formValidation: expect.objectContaining({ isValid: false }),
+        })
+      )
+    })
+
+    it('should mark offences unavailable on a failed validation re-render when no snapshot exists and nDelius is down', async () => {
+      mockEnsureStoredOffences.mockResolvedValue(null)
+      mockRequest.body = {
+        offencesUnderConsideration: '',
+        offencesPattern: '',
+      }
+
+      await controller.post(mockRequest as Request<{ reportId: string }>, mockResponse as Response)
+
+      expect(mockResponse.render).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          data: expect.objectContaining({
+            offencesAvailable: false,
+          }),
+        })
+      )
+    })
   })
 })

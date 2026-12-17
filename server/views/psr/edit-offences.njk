@@ -1,6 +1,5 @@
 {% extends "../partials/psrPageLayout.njk" %}
 
-{% from "govuk/components/input/macro.njk" import govukInput %}
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
 
@@ -26,78 +25,49 @@
 
   <div class="govuk-!-margin-bottom-7">
     <h1 class="govuk-heading-xl govuk-!-margin-bottom-4">Edit offences</h1>
-    <p class="govuk-body">Any edits you make in PSR will not be shown in nDelius.</p>
+    <p class="govuk-body">Any edits you make to offences in this PSR will not be shown in NDelius.</p>
   </div>
 
-  <button type="submit" class="govuk-visually-hidden" data-default-submit>Save and continue</button>
-
   {% if data.editOffences and data.offencesAvailable %}
-    <section class="section-wrapper">
-      <h2 class="govuk-heading-l govuk-!-margin-bottom-6">Main offence</h2>
+    {% set mainOffenceHasError = 'mainOffence' in elementsWithError %}
 
-      {{ govukInput({
-        label: { text: "Main offence" },
-        id: "mainOffenceDescription",
-        name: "mainOffenceDescription",
-        value: data.editOffences.mainOffenceDescription,
-        errorMessage: {
-          text: formValidation.errors.mainOffenceDescription
-        } if 'mainOffenceDescription' in elementsWithError
-      }) }}
-
-      <input type="hidden" name="mainOffenceDate" value="{{ data.editOffences.mainOffenceDate }}">
-      <input type="hidden" name="mainOffenceCode" value="{{ data.editOffences.mainOffenceCode }}">
-    </section>
-
-    <section class="section-wrapper">
-      <h2 class="govuk-heading-l govuk-!-margin-bottom-6">Additional offences</h2>
-
-      {% for offence in data.editOffences.additionalOffences %}
-        <div class="govuk-!-margin-bottom-4">
-          {{ govukInput({
-            label: { text: "Additional offence " + loop.index },
-            id: "additionalOffenceDescription-" + loop.index0,
-            name: "additionalOffenceDescription",
-            value: offence.description
-          }) }}
-
-          <input type="hidden" name="additionalOffenceDate" value="{{ offence.date }}">
-          <input type="hidden" name="additionalOffenceCode" value="{{ offence.code }}">
-
-          <button
-            type="submit"
-            name="removeOffence"
-            value="{{ loop.index0 }}"
-            class="govuk-button govuk-button--secondary"
-            data-module="govuk-button"
-          >
-            Remove<span class="govuk-visually-hidden"> additional offence {{ loop.index }}</span>
-          </button>
-        </div>
-      {% endfor %}
-
-      <button
-        type="submit"
-        name="action"
-        value="addOffence"
-        class="govuk-button govuk-button--secondary"
-        data-module="govuk-button"
+    <div class="govuk-form-group{% if mainOffenceHasError %} govuk-form-group--error{% endif %}">
+      <h2 class="govuk-label-wrapper">
+        <label class="govuk-label govuk-label--s" for="mainOffence">Main offence</label>
+      </h2>
+      {% if mainOffenceHasError %}
+        <p id="mainOffence-error" class="govuk-error-message">
+          <span class="govuk-visually-hidden">Error:</span> {{ formValidation.errors.mainOffence }}
+        </p>
+      {% endif %}
+      <input
+        class="govuk-input{% if mainOffenceHasError %} govuk-input--error{% endif %}"
+        id="mainOffence"
+        name="mainOffence"
+        type="text"
+        value="{{ data.editOffences.mainOffence }}"
+        {% if mainOffenceHasError %}aria-describedby="mainOffence-error"{% endif %}
       >
-        Add another offence
-      </button>
-    </section>
+    </div>
+
+    <div class="govuk-form-group">
+      <h2 class="govuk-label-wrapper">
+        <label class="govuk-label govuk-label--s" for="additionalOffences">Additional offences (if applicable)</label>
+      </h2>
+      <textarea class="govuk-textarea" id="additionalOffences" name="additionalOffences" rows="5">{{ data.editOffences.additionalOffences }}</textarea>
+    </div>
 
     <input type="hidden" name="CSRFToken" value="{{ csrfToken }}">
     <input type="hidden" name="reportId" value="{{ reportId }}">
     <input type="hidden" name="pageName" value="{{ pageName }}">
 
-    {{ govukButton({
-      text: "Save and continue"
-    }) }}
+    <div class="govuk-button-group">
+      {{ govukButton({
+        text: "Save and continue"
+      }) }}
 
-    <p class="govuk-body">
       <a class="govuk-link" href="/{{ reportPath }}/{{ reportId }}/offence-analysis">Cancel</a>
-    </p>
+    </div>
   {% else %}
     <div class="govuk-warning-text">
       <span class="govuk-warning-text__icon" aria-hidden="true">!</span>

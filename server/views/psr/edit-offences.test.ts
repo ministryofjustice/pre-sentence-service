@@ -35,13 +35,8 @@ describe('edit-offences.njk', () => {
     })
 
   const baseEditOffences = {
-    mainOffenceDescription: 'Burglary',
-    mainOffenceDate: '2024-01-01',
-    mainOffenceCode: '01001',
-    additionalOffences: [
-      { description: 'Theft', date: '2024-01-02', code: '02001' },
-      { description: 'Criminal damage', date: '', code: '' },
-    ],
+    mainOffence: 'Burglary - 01/01/2024',
+    additionalOffences: 'Theft - 02/01/2024\nCriminal damage',
   }
 
   const baseData = { editOffences: baseEditOffences, offencesAvailable: true }
@@ -63,7 +58,7 @@ describe('edit-offences.njk', () => {
   it('renders the exact guidance copy', () => {
     const res = render(baseData)
 
-    expect(res).toContain('Any edits you make in PSR will not be shown in nDelius.')
+    expect(res).toContain('Any edits you make to offences in this PSR will not be shown in NDelius.')
   })
 
   it('does not render autosave markup or the data-autosave attribute', () => {
@@ -74,47 +69,47 @@ describe('edit-offences.njk', () => {
     expect(res).not.toContain('data-qa="autosave-status"')
   })
 
-  it('renders the main offence description input named mainOffenceDescription with hidden date and code fields', () => {
+  it('renders a "Main offence" h2 label and a text input pre-populated with the combined offence line', () => {
     const res = render(baseData)
 
-    expect(res).toContain('name="mainOffenceDescription"')
-    expect(res).toContain('name="mainOffenceDate"')
-    expect(res).toContain('name="mainOffenceCode"')
-    expect(res).toContain('value="Burglary"')
+    expect(res).toMatch(/<h2 class="govuk-label-wrapper">\s*<label[^>]*for="mainOffence"/)
+    expect(res).toContain('Main offence')
+    expect(res).toContain('name="mainOffence"')
+    expect(res).toContain('value="Burglary - 01/01/2024"')
   })
 
-  it('renders one row per additional offence with a Remove button for each', () => {
+  it('renders an "Additional offences (if applicable)" h2 label and a single textarea with one offence per line', () => {
     const res = render(baseData)
 
-    const descriptionMatches = res.match(/name="additionalOffenceDescription"/g) ?? []
-    const removeMatches = res.match(/removeOffence/g) ?? []
-
-    expect(descriptionMatches.length).toBe(2)
-    expect(removeMatches.length).toBeGreaterThanOrEqual(2)
-    expect(res).toContain('Remove')
-    expect(res).toContain('value="Theft"')
-    expect(res).toContain('value="Criminal damage"')
+    expect(res).toMatch(/<h2 class="govuk-label-wrapper">\s*<label[^>]*for="additionalOffences"/)
+    expect(res).toContain('Additional offences (if applicable)')
+    expect(res).toMatch(
+      /<textarea[^>]*name="additionalOffences"[^>]*>Theft - 02\/01\/2024\nCriminal damage<\/textarea>/
+    )
   })
 
-  it('gives each Remove button and additional input accessible, distinct context', () => {
+  it('does not render per-offence remove or add buttons or hidden date/code fields', () => {
     const res = render(baseData)
 
-    expect(res).toContain('Remove<span class="govuk-visually-hidden"> additional offence 1</span>')
-    expect(res).toContain('Remove<span class="govuk-visually-hidden"> additional offence 2</span>')
-    expect(res).toContain('Additional offence 1')
-    expect(res).toContain('Additional offence 2')
+    expect(res).not.toContain('Add another offence')
+    expect(res).not.toContain('removeOffence')
+    expect(res).not.toContain('name="mainOffenceDate"')
+    expect(res).not.toContain('name="mainOffenceCode"')
+    expect(res).not.toContain('name="additionalOffenceDate"')
+    expect(res).not.toContain('name="additionalOffenceCode"')
   })
 
-  it('renders the "Add another offence" button', () => {
-    const res = render(baseData)
-
-    expect(res).toContain('Add another offence')
-  })
-
-  it('renders the "Save and continue" button', () => {
+  it('renders the "Save and continue" button with the Cancel link beside it in a button group', () => {
     const res = render(baseData)
 
     expect(res).toContain('Save and continue')
+    expect(res).toContain('govuk-button-group')
+
+    const groupIndex = res.indexOf('govuk-button-group')
+    const saveIndex = res.indexOf('Save and continue', groupIndex)
+    const cancelIndex = res.indexOf('Cancel', groupIndex)
+    expect(saveIndex).toBeGreaterThan(groupIndex)
+    expect(cancelIndex).toBeGreaterThan(saveIndex)
   })
 
   it('renders a Cancel link to the offence-analysis page', () => {
@@ -132,32 +127,29 @@ describe('edit-offences.njk', () => {
     expect(res).toContain('name="pageName"')
   })
 
-  it('renders the error summary and inline error when mainOffenceDescription is invalid', () => {
+  it('renders the error summary and inline error when mainOffence is invalid', () => {
     const res = render(
-      { editOffences: { ...baseEditOffences, mainOffenceDescription: '' }, offencesAvailable: true },
-      { errors: { mainOffenceDescription: 'You must include a Main Offence' } }
+      { editOffences: { ...baseEditOffences, mainOffence: '' }, offencesAvailable: true },
+      { errors: { mainOffence: 'You must include a main offence' } }
     )
 
     expect(res).toContain('There is a problem')
-    expect(res).toContain('You must include a Main Offence')
-    expect(res).toContain('href="#mainOffenceDescription"')
+    expect(res).toContain('You must include a main offence')
+    expect(res).toContain('href="#mainOffence"')
+    expect(res).toContain('govuk-error-message')
+    expect(res).toContain('govuk-form-group--error')
   })
 
-  it('places a nameless default-submit button before any Remove/Add button so Enter maps to save', () => {
-    const res = render(baseData)
+  it('places the inline error message above the main offence input', () => {
+    const res = render(
+      { editOffences: { ...baseEditOffences, mainOffence: '' }, offencesAvailable: true },
+      { errors: { mainOffence: 'You must include a main offence' } }
+    )
 
-    const buttonMatches = [...res.matchAll(/<button\b[^>]*>/g)]
-    expect(buttonMatches.length).toBeGreaterThan(0)
-
-    const firstButtonTag = buttonMatches[0][0]
-    expect(firstButtonTag).not.toMatch(/name=/)
-    expect(firstButtonTag).toContain('data-default-submit')
-
-    const firstButtonIndex = res.indexOf(firstButtonTag)
-    const removeIndex = res.indexOf('name="removeOffence"')
-    const addIndex = res.indexOf('value="addOffence"')
-    expect(firstButtonIndex).toBeLessThan(removeIndex)
-    expect(firstButtonIndex).toBeLessThan(addIndex)
+    const errorIndex = res.indexOf('govuk-error-message')
+    const inputIndex = res.indexOf('id="mainOffence"')
+    expect(errorIndex).toBeGreaterThan(-1)
+    expect(inputIndex).toBeGreaterThan(errorIndex)
   })
 
   it('shows the NDelius warning and omits the offence form when no editOffences snapshot is available', () => {
@@ -166,8 +158,8 @@ describe('edit-offences.njk', () => {
     expect(res).toContain(
       'Unable to fetch offence details from NDelius. Please refresh the page or check NDelius directly.'
     )
-    expect(res).not.toContain('name="mainOffenceDescription"')
-    expect(res).not.toContain('name="additionalOffenceDescription"')
+    expect(res).not.toContain('name="mainOffence"')
+    expect(res).not.toContain('name="additionalOffences"')
   })
 
   it('shows the save error banner and keeps the form with entered values when saveError is set', () => {
@@ -175,30 +167,13 @@ describe('edit-offences.njk', () => {
 
     expect(res).toContain('Your changes have not been saved')
     expect(res).toContain('There was a problem saving the offences. Try again.')
-    expect(res).toContain('name="mainOffenceDescription"')
-    expect(res).toContain('value="Burglary"')
+    expect(res).toContain('name="mainOffence"')
+    expect(res).toContain('value="Burglary - 01/01/2024"')
   })
 
   it('does not show the save error banner by default', () => {
     const res = render(baseData)
 
     expect(res).not.toContain('There was a problem saving the offences. Try again.')
-  })
-
-  it('still renders the form, not the warning, on an add/remove re-render payload', () => {
-    const res = render({
-      editOffences: {
-        ...baseEditOffences,
-        additionalOffences: [...baseEditOffences.additionalOffences, { description: '', date: '', code: '' }],
-      },
-      offencesAvailable: true,
-    })
-
-    expect(res).toContain('name="mainOffenceDescription"')
-    expect(res).toContain('Save and continue')
-    expect(res).toContain('name="CSRFToken"')
-    expect(res).not.toContain(
-      'Unable to fetch offence details from NDelius. Please refresh the page or check NDelius directly.'
-    )
   })
 })

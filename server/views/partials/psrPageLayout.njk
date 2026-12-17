@@ -38,14 +38,16 @@
     text: 'Review your progress',
     href: '/psr/' + reportId + '/preview-report',
     active: currentPage === 'Review your progress'
-  },
-  {
+  }
+] %}
+
+{% if data.reviewSectionsComplete %}
+  {% set navItems = navItems.concat([{
     text: signJourneyLabel,
     href: '/psr/' + reportId + '/sign-your-report',
     active: currentPage === signJourneyLabel
-  } if data.reviewSectionsComplete
-] %}
-
+  }]) %}
+{% endif %}
 
 {% block sideNavigation %}
 

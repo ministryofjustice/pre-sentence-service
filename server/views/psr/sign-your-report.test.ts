@@ -22,7 +22,7 @@ import nunjucksSetup from '../../utils/nunjucksSetup'
 describe('sign-your-report.njk', () => {
   let env: nunjucks.Environment
 
-  const render = (data: Record<string, unknown> = {}) =>
+  const render = (data: Record<string, unknown> = {}, errors: Record<string, string> = {}) =>
     env.render('psr/sign-your-report.njk', {
       reportId: '123',
       reportPath: 'psr',
@@ -30,7 +30,8 @@ describe('sign-your-report.njk', () => {
       pageName: 'sign-your-report',
       csrfToken: 'test-token',
       nonce: 'test-nonce',
-      formValidation: { errors: {} },
+      formValidation: { errors },
+      elementsWithError: Object.keys(errors),
       featureUnlockedSigning: mockConfig.features.unlockedSigning,
       data,
     })
@@ -42,6 +43,22 @@ describe('sign-your-report.njk', () => {
     nunjucksSetup(app, path)
     env = configureSpy.mock.results[0].value as nunjucks.Environment
     configureSpy.mockRestore()
+  })
+
+  it.each([false, true])('uses standard spacing around the professional status error (flag=%s)', flag => {
+    mockConfig.features.unlockedSigning = flag
+    const res = render({}, { professionalStatus: 'Select your professional status' })
+
+    expect(res).toMatch(/id="professionalStatus-hint" class="govuk-hint govuk-!-margin-bottom-3"/)
+    expect(res).toMatch(/id="professionalStatus-error" class="govuk-error-message"/)
+    expect(res).toContain('Select your professional status')
+    expect(res).toContain('aria-describedby="professionalStatus-hint professionalStatus-error"')
+  })
+
+  it('retains the hint spacing when there is no professional status error', () => {
+    const res = render()
+
+    expect(res).toMatch(/id="professionalStatus-hint" class="govuk-hint govuk-!-margin-bottom-6"/)
   })
 
   describe('flag off', () => {
@@ -77,7 +94,7 @@ describe('sign-your-report.njk', () => {
       const res = render({ previouslySigned: false })
 
       expect(res).toContain(
-        'After you sign your report it will be available on NDelius. You&#39;ll be able to reopen, edit and resign the report until it is locked in NDelius.'
+        'After you sign your report it will be available on NDelius. You will be able to reopen, edit and re-sign the report until it is locked in NDelius.'
       )
     })
 
@@ -106,20 +123,38 @@ describe('sign-your-report.njk', () => {
       expect(confirmButton?.[1].trim()).toBe('Sign')
     })
 
-    it('renders a modal body that does not promise non-editability', () => {
+    it('renders a modal with no body copy, only the heading and buttons', () => {
       const res = render({ previouslySigned: false })
 
-      expect(res).toContain(
+      expect(res).not.toContain(
         'Your report will be available on NDelius. You can reopen and edit it until it is locked in NDelius.'
       )
       expect(res).not.toContain('You will not be able to edit your report after submitting.')
+      expect(res).not.toContain('id="confirm-message"')
     })
 
-    it('renders a close (X) button inside the modal, still keeping cancel-submit', () => {
+    it('renders the modal using the modal dialogue component', () => {
+      const res = render({ previouslySigned: false })
+
+      expect(res).toContain('govuk-modal-dialogue')
+      expect(res).toContain('govuk-modal-dialogue__box')
+      expect(res).toContain('govuk-modal-dialogue__header')
+      expect(res).toContain('govuk-modal-dialogue__backdrop')
+      expect(res).not.toContain('govuk-modal__overlay')
+    })
+
+    it('renders a close (X) button inside the modal header, still keeping cancel-submit', () => {
       const res = render({ previouslySigned: false })
 
       expect(res).toContain('id="close-modal"')
+      expect(res).toContain('govuk-modal-dialogue__close')
       expect(res).toContain('id="cancel-submit"')
+    })
+
+    it('marks Cancel up as a button styled as a link', () => {
+      const res = render({ previouslySigned: false })
+
+      expect(res).toMatch(/<button type="button" id="cancel-submit" class="govuk-link button-as-link">/)
     })
   })
 })

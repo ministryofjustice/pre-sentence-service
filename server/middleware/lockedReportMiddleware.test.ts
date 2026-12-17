@@ -37,8 +37,11 @@ const mockedLogger = logger as jest.Mocked<typeof logger>
 describe('lockedReportMiddleware', () => {
   let reportService: jest.Mocked<ReportService>
   let next: jest.MockedFunction<NextFunction>
+  let originalUnlockedSigning: boolean
 
   beforeEach(() => {
+    originalUnlockedSigning = config.features.unlockedSigning
+    config.features.unlockedSigning = false
     reportService = {
       getReportByIdIncludingDeleted: jest.fn(),
     } as unknown as jest.Mocked<ReportService>
@@ -46,6 +49,10 @@ describe('lockedReportMiddleware', () => {
     mockedLogger.debug.mockClear()
     mockedLogger.info.mockClear()
     mockedLogger.error.mockClear()
+  })
+
+  afterEach(() => {
+    config.features.unlockedSigning = originalUnlockedSigning
   })
 
   it('calls next when the report is not locked (submittedAt is null)', async () => {
