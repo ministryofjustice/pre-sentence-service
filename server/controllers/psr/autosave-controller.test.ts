@@ -2,8 +2,19 @@ import { Request, Response } from 'express'
 import AutosaveController from './autosave-controller'
 import ReportService from '../../services/reportService'
 import ReportDetails, { ReportStatus } from '../../repositories/entities/reportDetails'
+import logger from '../../../logger'
 
 jest.mock('../../services/reportService')
+jest.mock('../../../logger', () => ({
+  __esModule: true,
+  default: {
+    info: jest.fn(),
+    warn: jest.fn(),
+    error: jest.fn(),
+  },
+}))
+
+const mockedLogger = logger as jest.Mocked<typeof logger>
 
 const mockReportDetails: ReportDetails = {
   id: '123',
@@ -86,6 +97,11 @@ describe('AutosaveController', () => {
     expect(statusJson).toHaveBeenCalledWith(
       expect.objectContaining({ success: true, droppedFields: ['defendantBehaviour'] })
     )
+    expect(mockedLogger.info).not.toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'Report edit', sectionTitle: 'otherField' }),
+      'PSR report edit'
+    )
+    expect(mockedLogger.error).not.toHaveBeenCalledWith(expect.anything(), 'PSR report edit')
   })
 
   it('uses form-supplied pageName over referer scraping', async () => {
@@ -107,6 +123,15 @@ describe('AutosaveController', () => {
     expect(statusJson).toHaveBeenCalledWith({ error: 'Report not found' })
     expect(updateReportSpy).not.toHaveBeenCalled()
     expect(persistPartialFieldValuesSpy).not.toHaveBeenCalled()
+    expect(mockedLogger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'Report edit',
+        outcome: 'Failure',
+        statusCode: 404,
+        sectionTitle: 'unknown',
+      }),
+      'PSR report edit'
+    )
   })
 
   it('uses default pageName when none is provided', async () => {
@@ -128,12 +153,23 @@ describe('AutosaveController', () => {
 
   it('falls back to 500 and default error message on unexpected errors', async () => {
     persistPartialFieldValuesSpy.mockRejectedValueOnce(new Error())
-    req.body = { someField: 'someValue' }
+    req.body = { someField: 'someValue', otherField: 'x' }
 
     await controller.post(req, res)
 
     expect(status).toHaveBeenCalledWith(500)
     expect(statusJson).toHaveBeenCalledWith({ error: 'Failed to save report' })
+    expect(mockedLogger.error).toHaveBeenCalledTimes(2)
+    expect(mockedLogger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'Report edit',
+        outcome: 'Failure',
+        statusCode: 500,
+        sectionTitle: 'autosave',
+        responseMessage: 'Unexpected server error',
+      }),
+      'PSR report edit'
+    )
   })
 
   it('uses query pageName when body pageName is not provided', async () => {
@@ -238,5 +274,76 @@ describe('AutosaveController', () => {
     await controller.post(req, res)
 
     expect(updateReportSpy).toHaveBeenCalledWith('123', { status: ReportStatus.STARTED }, undefined, 'user1')
+  })
+
+  describe('audit logging', () => {
+    it('does not write a report edit event for a routine autosave', async () => {
+      persistPartialFieldValuesSpy.mockResolvedValueOnce({ persisted: ['someField'], dropped: [] })
+      req.body = { someField: 'value', pageName: 'offence-analysis' }
+
+      await controller.post(req, res)
+
+      expect(mockedLogger.info).not.toHaveBeenCalledWith(expect.anything(), 'PSR report edit')
+    })
+
+    it('logs one report edit event for a sign-out save that persisted fields', async () => {
+      persistPartialFieldValuesSpy.mockResolvedValueOnce({ persisted: ['a', 'b'], dropped: [] })
+      req.body = { a: '1', b: '2', pageName: 'offence-analysis', saveReason: 'sign-out' }
+
+      await controller.post(req, res)
+
+      expect(mockedLogger.info).toHaveBeenCalledTimes(1)
+      expect(mockedLogger.info).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'Report edit',
+          outcome: 'Success',
+          psrId: '123',
+          pageTitle: 'offence-analysis',
+          sectionTitle: 'sign-out',
+          responseMessage: 'Report saved on exit',
+        }),
+        'PSR report edit'
+      )
+    })
+
+    it('logs a report edit event for a page-leave save', async () => {
+      persistPartialFieldValuesSpy.mockResolvedValueOnce({ persisted: ['a'], dropped: [] })
+      req.body = { a: '1', pageName: 'offence-analysis', saveReason: 'page-leave' }
+
+      await controller.post(req, res)
+
+      expect(mockedLogger.info).toHaveBeenCalledWith(
+        expect.objectContaining({ sectionTitle: 'page-leave' }),
+        'PSR report edit'
+      )
+    })
+
+    it('does not log an exit save when no fields were persisted', async () => {
+      req.body = { a: '1', pageName: 'offence-analysis', saveReason: 'sign-out' }
+
+      await controller.post(req, res)
+
+      expect(mockedLogger.info).not.toHaveBeenCalledWith(expect.anything(), 'PSR report edit')
+    })
+
+    it('strips saveReason so it is never persisted as a field', async () => {
+      req.body = { a: '1', pageName: 'offence-analysis', saveReason: 'sign-out' }
+
+      await controller.post(req, res)
+
+      const persistedBody = persistPartialFieldValuesSpy.mock.calls[0][1]
+      expect(persistedBody).not.toHaveProperty('saveReason')
+      expect(persistedBody).toHaveProperty('a', '1')
+    })
+
+    it('ignores an unrecognised saveReason', async () => {
+      persistPartialFieldValuesSpy.mockResolvedValueOnce({ persisted: ['a'], dropped: [] })
+      req.body = { a: '1', pageName: 'offence-analysis', saveReason: 'something-else' }
+
+      await controller.post(req, res)
+
+      expect(mockedLogger.info).not.toHaveBeenCalledWith(expect.anything(), 'PSR report edit')
+      expect(persistPartialFieldValuesSpy.mock.calls[0][1]).not.toHaveProperty('saveReason')
+    })
   })
 })
