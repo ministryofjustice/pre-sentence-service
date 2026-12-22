@@ -2,8 +2,21 @@ import express, { Express, NextFunction, Request, Response } from 'express'
 import session from 'express-session'
 import path from 'path'
 import request from 'supertest'
+import logger from '../../logger'
+import config from '../config'
 import nunjucksSetup from '../utils/nunjucksSetup'
-import setUpAuthentication, { handleSignInCallbackResult } from './setUpAuthentication'
+import setUpAuthentication, { handleSignInCallbackResult, handleSignOut } from './setUpAuthentication'
+
+jest.mock('../../logger', () => ({
+  __esModule: true,
+  default: {
+    info: jest.fn(),
+    warn: jest.fn(),
+    error: jest.fn(),
+  },
+}))
+
+const mockedLogger = logger as jest.Mocked<typeof logger>
 
 function appWithAuthRoutes(): Express {
   const app = express()
@@ -95,6 +108,62 @@ describe('handleSignInCallbackResult', () => {
     handleSignInCallbackResult(req, res, next)(error, false)
 
     expect(next).toHaveBeenCalledWith(error)
+    expect(res.redirect).not.toHaveBeenCalled()
+  })
+})
+
+describe('handleSignOut', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+  })
+
+  it('logs a successful logout with the pre-logout UUID and redirects', () => {
+    const req = {
+      user: { username: 'A1234BC', userUuid: 'uuid-1', authSource: 'delius' },
+      originalUrl: '/psr/r1/offence-analysis',
+      headers: {},
+      session: {
+        destroy: jest.fn(callback => callback(null)),
+      },
+      // Passport clears req.user before invoking callback in v0.7+
+      logout: jest.fn(callback => {
+        req.user = undefined
+        callback(null)
+      }),
+    } as unknown as Request
+    const res = { redirect: jest.fn() } as unknown as Response
+    const next = jest.fn() as jest.MockedFunction<NextFunction>
+
+    handleSignOut(req, res, next)
+
+    const authSignOutUrl = `${config.apis.hmppsAuth.externalUrl}/sign-out?client_id=${config.apis.hmppsAuth.apiClientId}&redirect_uri=${config.domain}`
+    expect(res.redirect).toHaveBeenCalledWith(authSignOutUrl)
+    expect(mockedLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'Logout', outcome: 'Success', userId: 'uuid-1', psrId: 'r1', statusCode: 302 }),
+      'User logged out'
+    )
+    expect(next).not.toHaveBeenCalled()
+  })
+
+  it('logs a logout failure when req.logout errors', () => {
+    const err = new Error('logout failed')
+    const req = {
+      user: { username: 'A1234BC', userUuid: 'uuid-1', authSource: 'delius' },
+      originalUrl: '/psr/r1/offence-analysis',
+      headers: {},
+      session: { destroy: jest.fn() },
+      logout: jest.fn(callback => callback(err)),
+    } as unknown as Request
+    const res = { redirect: jest.fn() } as unknown as Response
+    const next = jest.fn() as jest.MockedFunction<NextFunction>
+
+    handleSignOut(req, res, next)
+
+    expect(mockedLogger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'Logout', outcome: 'Failure', userId: 'uuid-1', psrId: 'r1', statusCode: 500 }),
+      'User logout failed'
+    )
+    expect(next).toHaveBeenCalledWith(err)
     expect(res.redirect).not.toHaveBeenCalled()
   })
 })

@@ -3,21 +3,31 @@ import BaseController from './baseController'
 import { ReportStatus } from '../../repositories/entities/reportDetails'
 import { normalizeSourcesToArray } from '../../schemas/sources-of-information'
 import logger from '../../../logger'
-import { classifyError, extractEnvironment, LogEvent } from '../../utils/logging'
+import {
+  auditResponseMessage,
+  classifyError,
+  extractEnvironment,
+  getAuditUserId,
+  LogEvent,
+  logReportEditEvent,
+} from '../../utils/logging'
 import { ensureError } from '../../utils/errorHandling'
 
 export default class AutosaveController extends BaseController {
   public post = async (req: Request<{ reportId: string }>, res: Response): Promise<void> => {
+    const reportId = req.params.reportId
+    const username = (res.locals?.user?.username as string | undefined) || 'system'
+    const auditUserId = getAuditUserId(req)
+    let pageName = 'default'
+
     try {
-      const reportId = req.params.reportId
       const report = await this.reportService.getReportById(reportId)
 
       if (!report) {
+        logReportEditEvent(req, reportId, pageName, 404, 'Report not found', auditUserId, 'unknown')
         res.status(404).json({ error: 'Report not found' })
         return
       }
-
-      const username = (res.locals?.user?.username as string | undefined) || 'system'
 
       if (report.status === ReportStatus.NOT_STARTED) {
         await this.reportService.updateReport(reportId, { status: ReportStatus.STARTED }, undefined, username)
@@ -36,7 +46,7 @@ export default class AutosaveController extends BaseController {
       const queryPageName = firstString(queryPageNameRaw)
       const referer = firstString(refererRaw)
 
-      let pageName = bodyPageName || queryPageName
+      pageName = bodyPageName || queryPageName || ''
 
       if (!pageName && referer) {
         const urlMatch = referer.match(/\/psr\/[^/]+\/([^/?]+)/)
@@ -54,6 +64,10 @@ export default class AutosaveController extends BaseController {
         pageName = 'default'
       }
 
+      const saveReason = firstString(req.body.saveReason as string | string[] | undefined)
+      delete req.body.saveReason
+      const exitSaveReason = saveReason === 'sign-out' || saveReason === 'page-leave' ? saveReason : undefined
+
       if (req.body.sourcesOfInformation !== undefined) {
         const sources = await this.reportService.getSourcesOfInformation(reportId)
         const customSourceKeys = sources.filter(s => s.isCustom).map(s => s.key)
@@ -62,6 +76,10 @@ export default class AutosaveController extends BaseController {
       }
 
       const result = await this.reportService.persistPartialFieldValues(reportId, req.body, pageName)
+
+      if (exitSaveReason && result.persisted.length > 0) {
+        logReportEditEvent(req, reportId, pageName, 200, 'Report saved on exit', auditUserId, exitSaveReason)
+      }
 
       res.status(200).json({
         success: true,
@@ -84,6 +102,16 @@ export default class AutosaveController extends BaseController {
           errorName: error.name,
         },
         'Autosave operation failed'
+      )
+
+      logReportEditEvent(
+        req,
+        reportId,
+        pageName,
+        error.status || 500,
+        auditResponseMessage(error.status || 500, error),
+        auditUserId,
+        'autosave'
       )
 
       res.status(error.status || 500).json({ error: error.message || 'Failed to save report' })
