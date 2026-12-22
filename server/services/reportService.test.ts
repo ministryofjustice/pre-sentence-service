@@ -8,6 +8,7 @@ import { EntityManager } from 'typeorm'
 import config from '../config'
 import { dataSource } from '../repositories/db'
 import { IReportPage } from './reportDetailsService'
+import * as logging from '../utils/logging'
 
 jest.mock('../repositories/db', () => ({
   dataSource: {
@@ -999,6 +1000,7 @@ describe('reopenReport', () => {
   let reportDetailsService: jest.Mocked<ReportDetailsService>
   let reportStatusHistoryService: jest.Mocked<ReportStatusHistoryService>
   let eventService: jest.Mocked<EventService>
+  let stateChangeLog: jest.SpyInstance
   const eventData = {
     eventNumber: 'r1',
     crn: 'X1',
@@ -1021,6 +1023,7 @@ describe('reopenReport', () => {
   ]
 
   beforeEach(() => {
+    stateChangeLog = jest.spyOn(logging, 'logStateChangeEvent').mockImplementation()
     reportService = new ReportService()
     reportDetailsService = (reportService as unknown as { reportDetailsService: jest.Mocked<ReportDetailsService> })
       .reportDetailsService
@@ -1035,6 +1038,7 @@ describe('reopenReport', () => {
 
   afterEach(() => {
     jest.useRealTimers()
+    stateChangeLog.mockRestore()
   })
 
   it('clears signature fields, records the status change and publishes the reopen event', async () => {
@@ -1080,6 +1084,10 @@ describe('reopenReport', () => {
       reportId: 'r1',
       reportStatus: 'reopened',
     })
+    expect(stateChangeLog).toHaveBeenCalledWith('r1', 'user1', ReportStatus.COMPLETED, ReportStatus.STARTED)
+    expect(stateChangeLog.mock.invocationCallOrder[0]).toBeGreaterThan(
+      eventService.sendReportEvent.mock.invocationCallOrder[0]
+    )
   })
 
   it('reopens reports without a sign page without changing their other pages', async () => {
@@ -1131,6 +1139,18 @@ describe('reopenReport', () => {
       txManager
     )
     expect(reportStatusHistoryService.removeStatusChange).toHaveBeenCalledWith('h1', txManager)
+    expect(stateChangeLog).toHaveBeenCalledWith(
+      'r1',
+      'user1',
+      ReportStatus.COMPLETED,
+      ReportStatus.STARTED,
+      500,
+      'SNS down'
+    )
+    expect(stateChangeLog).toHaveBeenCalledTimes(1)
+    expect(stateChangeLog.mock.invocationCallOrder[0]).toBeGreaterThan(
+      reportStatusHistoryService.removeStatusChange.mock.invocationCallOrder[0]
+    )
   })
 
   it.each([

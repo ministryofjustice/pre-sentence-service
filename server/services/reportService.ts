@@ -441,8 +441,19 @@ export default class ReportService {
 
         await this.reportStatusHistoryService.removeStatusChange(historyRow.id, manager)
       })
+      const publishError = ensureError(error)
+      logStateChangeEvent(
+        reportId,
+        username,
+        previousStatus,
+        ReportStatus.STARTED,
+        publishError.status || 500,
+        publishError.message || 'Failed to reopen report'
+      )
       throw error
     }
+
+    logStateChangeEvent(reportId, username, previousStatus, ReportStatus.STARTED)
   }
 
   public async deleteCompletedReport(id: string, username: string): Promise<void> {
