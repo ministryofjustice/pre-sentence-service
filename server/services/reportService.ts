@@ -47,6 +47,11 @@ export interface IFieldValue {
   answer: string
 }
 
+export interface IReportSignatureData {
+  signReportName: string
+  professionalStatus: string
+}
+
 export interface SaveSourcesOfInformationInput {
   reportId: string
   selectedSourceKeys: string[]
@@ -320,33 +325,88 @@ export default class ReportService {
     })
   }
 
-  public async reopenReport(id: string, username: string): Promise<void> {
-    await dataSource.transaction(async manager => {
-      const report = await this.reportDetailsService.getReportDetailsByIdForUpdate(id, manager)
+  public async reopenReport(
+    reportId: string,
+    eventService: EventService,
+    eventData: Omit<IReportEventData, 'reportId' | 'reportStatus'>
+  ): Promise<void> {
+    const { username } = eventData
+    const { previousStatus, previousSubmittedAt, previousPages, historyRow } = await dataSource.transaction(
+      async manager => {
+        const report = await this.reportDetailsService.getReportDetailsByIdForUpdate(reportId, manager)
 
-      if (!report || report.isDeleted) {
-        throw createError(404, `Report ${id} not found`)
-      }
-
-      if (report.status !== ReportStatus.COMPLETED) {
-        throw createError(409, `Report ${id} is not in a COMPLETED state`)
-      }
-
-      const pages = (report.pages || []).map(page => {
-        if (page.name !== 'sign-your-report') {
-          return page
+        if (!report || report.isDeleted) {
+          throw createError(404, `Report ${reportId} not found`)
         }
 
-        return {
+        if (report.status !== ReportStatus.COMPLETED) {
+          throw createError(409, `Report ${reportId} is not in a COMPLETED state`)
+        }
+
+        if (!report.pages?.length) {
+          throw createError(409, `Completed report ${reportId} has no pages`)
+        }
+
+        const previousSubmittedAt = report.submittedAt ?? null
+        const previousPages = report.pages.map(page => ({
           ...page,
-          questions: page.questions.filter(
-            question => question.value !== 'signReportName' && question.value !== 'professionalStatus'
-          ),
-        }
-      })
+          questions: page.questions.map(question => ({ ...question })),
+        }))
 
-      await this.updateReport(id, { status: ReportStatus.STARTED, submittedAt: null, pages }, manager, username)
-    })
+        const pages = report.pages.map(page => {
+          if (page.name !== 'sign-your-report') {
+            return page
+          }
+
+          return {
+            ...page,
+            questions: page.questions.filter(
+              question => question.value !== 'signReportName' && question.value !== 'professionalStatus'
+            ),
+          }
+        })
+
+        const updatedReport = await this.reportDetailsService.updateReportDetails(
+          reportId,
+          { status: ReportStatus.STARTED, submittedAt: null, pages },
+          manager
+        )
+        if (!updatedReport) {
+          throw new Error(`Report ${reportId} not found when reopening`)
+        }
+
+        const history: ReportStatusHistory = await this.reportStatusHistoryService.recordStatusChange(
+          {
+            reportId: reportId,
+            previousStatus: ReportStatus.COMPLETED,
+            newStatus: ReportStatus.STARTED,
+            changedBy: username,
+          },
+          manager
+        )
+
+        return { previousStatus: report.status, previousSubmittedAt, previousPages, historyRow: history }
+      }
+    )
+
+    try {
+      await this.publishWithRetry(eventService, { ...eventData, reportId: reportId, reportStatus: 'reopened' })
+    } catch (error) {
+      await dataSource.transaction(async manager => {
+        const restored = await this.reportDetailsService.updateReportDetails(
+          reportId,
+          { status: previousStatus, submittedAt: previousSubmittedAt, pages: previousPages },
+          manager
+        )
+
+        if (!restored) {
+          throw new Error(`Report ${reportId} not found when restoring after reopen failure`)
+        }
+
+        await this.reportStatusHistoryService.removeStatusChange(historyRow.id, manager)
+      })
+      throw error
+    }
   }
 
   public async deleteCompletedReport(id: string, username: string): Promise<void> {
@@ -550,49 +610,77 @@ export default class ReportService {
   public async submitReport(
     reportId: string,
     eventService: EventService,
-    eventData: Omit<IReportEventData, 'reportId'>
+    eventData: Omit<IReportEventData, 'reportId' | 'reportStatus'>,
+    signatureData: IReportSignatureData
   ): Promise<ReportDetails> {
     const submittedAt = new Date()
 
-    const { stamped, previousStatus, historyRow } = await dataSource.transaction(async manager => {
-      const existing = await this.reportDetailsService.getReportDetailsByIdForUpdate(reportId, manager)
-      if (!existing || existing.isDeleted) {
-        throw new Error(`Report ${reportId} not found when stamping submittedAt`)
-      }
+    const { stamped, previousStatus, previousSubmittedAt, previousPages, historyRow } = await dataSource.transaction(
+      async manager => {
+        const existing = await this.reportDetailsService.getReportDetailsByIdForUpdate(reportId, manager)
+        if (!existing || existing.isDeleted) {
+          throw new Error(`Report ${reportId} not found when stamping submittedAt`)
+        }
 
-      const stampedReport = await this.reportDetailsService.updateReportDetails(
-        reportId,
-        {
-          submittedAt,
-          status: ReportStatus.COMPLETED,
-        },
-        manager
-      )
-      if (!stampedReport) {
-        throw new Error(`Report ${reportId} not found when stamping submittedAt`)
-      }
+        const previousSubmittedAt = existing.submittedAt ?? null
+        const previousPages = (existing.pages ?? []).map(page => ({
+          ...page,
+          questions: page.questions.map(question => ({ ...question })),
+        }))
+        const signatureFieldValues: IFieldValue[] = Object.entries(signatureData).map(
+          ([questionValue, answer], questionId) => ({
+            pageName: 'sign-your-report',
+            questionId,
+            questionValue,
+            answer,
+          })
+        )
+        const updatedPages = await this.updateFieldValues(reportId, signatureFieldValues, manager)
+        if (!updatedPages) {
+          throw new Error(`Report ${reportId} not found when saving signature`)
+        }
 
-      const history: ReportStatusHistory = await this.reportStatusHistoryService.recordStatusChange(
-        {
+        const updatedReport = await this.reportDetailsService.updateReportDetails(
           reportId,
-          previousStatus: existing.status,
-          newStatus: ReportStatus.COMPLETED,
-          changedBy: eventData.username,
-        },
-        manager
-      )
+          {
+            submittedAt,
+            status: ReportStatus.COMPLETED,
+          },
+          manager
+        )
+        if (!updatedReport) {
+          throw new Error(`Report ${reportId} not found when stamping submittedAt`)
+        }
 
-      return { stamped: stampedReport, previousStatus: existing.status, historyRow: history }
-    })
+        const history: ReportStatusHistory = await this.reportStatusHistoryService.recordStatusChange(
+          {
+            reportId,
+            previousStatus: existing.status,
+            newStatus: ReportStatus.COMPLETED,
+            changedBy: eventData.username,
+          },
+          manager
+        )
+
+        return {
+          stamped: updatedReport,
+          previousStatus: existing.status,
+          previousSubmittedAt,
+          previousPages,
+          historyRow: history,
+        }
+      }
+    )
+
+    const reportStatus = config.features.unlockedSigning ? 'completed' : 'created'
 
     try {
-      await this.publishWithRetry(eventService, { ...eventData, reportId })
-      await this.publishWithRetry(eventService, { ...eventData, reportId, reportStatus: 'completed' })
+      await this.publishWithRetry(eventService, { ...eventData, reportId, reportStatus })
     } catch (error) {
       await dataSource.transaction(async manager => {
         await this.reportDetailsService.updateReportDetails(
           reportId,
-          { submittedAt: null, status: previousStatus },
+          { submittedAt: previousSubmittedAt, status: previousStatus, pages: previousPages },
           manager
         )
         await this.reportStatusHistoryService.removeStatusChange(historyRow.id, manager)

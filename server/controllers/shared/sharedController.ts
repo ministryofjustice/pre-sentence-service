@@ -292,7 +292,7 @@ export default class SharedController {
     }
   }
 
-  protected updateReportActions = async (req: Request, username: string) => {
+  protected prepareReportForUpdate = async (req: Request, username: string) => {
     if (this.correctFormData) {
       req.body = {
         ...req.body,
@@ -306,7 +306,10 @@ export default class SharedController {
     } else if (this.report && this.report.id) {
       await this.reportService.updateReport(this.report.id, {})
     }
+  }
 
+  protected updateReportActions = async (req: Request, username: string) => {
+    await this.prepareReportForUpdate(req, username)
     await this.updateFields(req.body)
   }
 
