@@ -41,6 +41,10 @@ export interface IReport {
   crn: string
 }
 
+interface ReportListItem extends ReportDetails {
+  displayStatus: string
+}
+
 export interface IFieldValue {
   pageName: string
   questionId: number
@@ -579,10 +583,25 @@ export default class ReportService {
   public async getAllReportsPaginated(
     page: number = 1,
     limit: number = 20
-  ): Promise<{ reports: ReportDetails[]; total: number; totalPages: number; currentPage: number }> {
+  ): Promise<{ reports: ReportListItem[]; total: number; totalPages: number; currentPage: number }> {
     const result = await this.reportDetailsService.getAllReportsPaginated(page, limit)
+    const eligibleStatuses = [ReportStatus.STARTED, ReportStatus.COMPLETED, ReportStatus.LOCKED]
+    const reopenedIds = await this.reportStatusHistoryService.getReopenedReportIds(
+      result.reports
+        .filter(report => !report.isDeleted && eligibleStatuses.includes(report.status))
+        .map(report => report.id)
+    )
+
     return {
       ...result,
+      reports: result.reports.map(report => {
+        const status = report.isDeleted ? ReportStatus.DELETED : report.status
+        const label = status === ReportStatus.STARTED ? 'IN PROGRESS' : status.replace(/_/g, ' ')
+        return {
+          ...report,
+          displayStatus: `${label}${reopenedIds.has(report.id) && !report.isDeleted && eligibleStatuses.includes(status) ? '*' : ''}`,
+        }
+      }),
       currentPage: page,
     }
   }

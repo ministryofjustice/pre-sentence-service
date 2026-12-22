@@ -7,6 +7,7 @@ export enum ReportStatus {
   STARTED = 'STARTED',
   COMPLETED = 'COMPLETED',
   LOCKED = 'LOCKED',
+  DELETED = 'DELETED',
 }
 
 interface Question {

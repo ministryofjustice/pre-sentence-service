@@ -107,9 +107,6 @@ export default class ReportDetailsService {
     const skip = (page - 1) * limit
 
     const [reports, total] = await reportRepository.findAndCount({
-      where: {
-        isDeleted: false,
-      },
       relations: { person: true },
       order: {
         createdAt: 'DESC', // Most recent first

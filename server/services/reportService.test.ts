@@ -27,6 +27,50 @@ beforeEach(() => {
   )
 })
 
+describe('ReportService.getAllReportsPaginated', () => {
+  it('derives list labels from status, deletion and reopening history', async () => {
+    const service = new ReportService()
+    const details = (service as unknown as { reportDetailsService: jest.Mocked<ReportDetailsService> })
+      .reportDetailsService
+    const history = (service as unknown as { reportStatusHistoryService: jest.Mocked<ReportStatusHistoryService> })
+      .reportStatusHistoryService
+    const reports = [
+      { id: 'new', status: ReportStatus.NOT_STARTED },
+      { id: 'started', status: ReportStatus.STARTED },
+      { id: 'complete', status: ReportStatus.COMPLETED },
+      { id: 'locked', status: ReportStatus.LOCKED },
+      { id: 'reopened', status: ReportStatus.STARTED },
+      { id: 'resigned', status: ReportStatus.COMPLETED },
+      { id: 'relocked', status: ReportStatus.LOCKED },
+      { id: 'deleted', status: ReportStatus.COMPLETED, isDeleted: true },
+    ]
+    details.getAllReportsPaginated.mockResolvedValue({ reports: reports as never, total: 8, totalPages: 1 })
+    history.getReopenedReportIds.mockResolvedValue(new Set(['reopened', 'resigned', 'relocked', 'deleted']))
+
+    const result = await service.getAllReportsPaginated(1, 20)
+
+    expect(history.getReopenedReportIds).toHaveBeenCalledWith([
+      'started',
+      'complete',
+      'locked',
+      'reopened',
+      'resigned',
+      'relocked',
+    ])
+    expect(result.reports.map(report => report.displayStatus)).toEqual([
+      'NOT STARTED',
+      'IN PROGRESS',
+      'COMPLETED',
+      'LOCKED',
+      'IN PROGRESS*',
+      'COMPLETED*',
+      'LOCKED*',
+      'DELETED',
+    ])
+    expect(result).toMatchObject({ total: 8, totalPages: 1, currentPage: 1 })
+  })
+})
+
 describe('ReportService.submitReport', () => {
   let reportService: ReportService
   let reportDetailsService: jest.Mocked<ReportDetailsService>
