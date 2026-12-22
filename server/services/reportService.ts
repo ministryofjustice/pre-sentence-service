@@ -16,6 +16,7 @@ import config from '../config'
 import { dataSource } from '../repositories/db'
 import { initialVersionedPage } from '../utils/pageSchemaVersion'
 import { ensureError } from '../utils/errorHandling'
+import { logStateChangeEvent } from '../utils/logging'
 
 const FIELD_MAX_BY_KEY: Record<string, number> = {
   proposedSentence: PROPOSED_SENTENCE_MAX,
@@ -102,6 +103,8 @@ export default class ReportService {
         },
         manager
       )
+
+      logStateChangeEvent(report.id, createdBy, null, ReportStatus.NOT_STARTED)
 
       return report
     })
@@ -243,6 +246,10 @@ export default class ReportService {
         },
         manager
       )
+
+      if (!(previousStatus === ReportStatus.NOT_STARTED && updates.status === ReportStatus.STARTED)) {
+        logStateChangeEvent(id, username, previousStatus ?? null, updates.status)
+      }
     }
 
     return updated
@@ -253,6 +260,7 @@ export default class ReportService {
       const report = await this.reportDetailsService.getReportDetailsByIdForUpdate(id, manager)
 
       if (!report || report.isDeleted) {
+        logStateChangeEvent(id, username, null, ReportStatus.LOCKED, 404, `Report ${id} not found`)
         throw createError(404, `Report ${id} not found`)
       }
 
@@ -266,6 +274,14 @@ export default class ReportService {
         ) {
           previousStatus = ReportStatus.STARTED
         } else {
+          logStateChangeEvent(
+            id,
+            username,
+            report.status,
+            ReportStatus.LOCKED,
+            409,
+            `Report ${id} is not in a COMPLETED state`
+          )
           throw createError(409, `Report ${id} is not in a COMPLETED state`)
         }
       }
@@ -281,6 +297,7 @@ export default class ReportService {
         },
         manager
       )
+      logStateChangeEvent(id, username, previousStatus, ReportStatus.LOCKED)
 
       return updated as ReportDetails
     })
@@ -291,10 +308,19 @@ export default class ReportService {
       const report = await this.reportDetailsService.getReportDetailsByIdForUpdate(id, manager)
 
       if (!report || report.isDeleted) {
+        logStateChangeEvent(id, username, null, ReportStatus.COMPLETED, 404, `Report ${id} not found`)
         throw createError(404, `Report ${id} not found`)
       }
 
       if (report.status !== ReportStatus.LOCKED) {
+        logStateChangeEvent(
+          id,
+          username,
+          report.status,
+          ReportStatus.COMPLETED,
+          409,
+          `Report ${id} is not in a LOCKED state`
+        )
         throw createError(409, `Report ${id} is not in a LOCKED state`)
       }
 
@@ -320,6 +346,7 @@ export default class ReportService {
         },
         manager
       )
+      logStateChangeEvent(id, username, ReportStatus.LOCKED, targetStatus)
 
       return updated as ReportDetails
     })
@@ -336,10 +363,19 @@ export default class ReportService {
         const report = await this.reportDetailsService.getReportDetailsByIdForUpdate(reportId, manager)
 
         if (!report || report.isDeleted) {
+          logStateChangeEvent(reportId, username, null, ReportStatus.STARTED, 404, `Report ${reportId} not found`)
           throw createError(404, `Report ${reportId} not found`)
         }
 
         if (report.status !== ReportStatus.COMPLETED) {
+          logStateChangeEvent(
+            reportId,
+            username,
+            report.status,
+            ReportStatus.STARTED,
+            409,
+            `Report ${reportId} is not in a COMPLETED state`
+          )
           throw createError(409, `Report ${reportId} is not in a COMPLETED state`)
         }
 
@@ -414,10 +450,12 @@ export default class ReportService {
       const report = await this.reportDetailsService.getReportDetailsByIdForUpdate(id, manager)
 
       if (!report || report.isDeleted) {
+        logStateChangeEvent(id, username, null, 'Deleted', 404, `Report ${id} not found`)
         throw createError(404, `Report ${id} not found`)
       }
 
       if (report.status !== ReportStatus.COMPLETED) {
+        logStateChangeEvent(id, username, report.status, 'Deleted', 409, `Report ${id} is not in a COMPLETED state`)
         throw createError(409, `Report ${id} is not in a COMPLETED state`)
       }
 
@@ -432,6 +470,7 @@ export default class ReportService {
         },
         manager
       )
+      logStateChangeEvent(id, username, ReportStatus.COMPLETED, 'Deleted')
     })
   }
 
@@ -455,6 +494,7 @@ export default class ReportService {
           },
           manager
         )
+        logStateChangeEvent(id, username, report.status, 'Deleted')
       }
 
       return deleted
@@ -619,6 +659,14 @@ export default class ReportService {
       async manager => {
         const existing = await this.reportDetailsService.getReportDetailsByIdForUpdate(reportId, manager)
         if (!existing || existing.isDeleted) {
+          logStateChangeEvent(
+            reportId,
+            eventData.username,
+            existing?.status ?? null,
+            ReportStatus.COMPLETED,
+            404,
+            `Report ${reportId} not found when stamping submittedAt`
+          )
           throw new Error(`Report ${reportId} not found when stamping submittedAt`)
         }
 
@@ -685,10 +733,20 @@ export default class ReportService {
         )
         await this.reportStatusHistoryService.removeStatusChange(historyRow.id, manager)
       })
+      const publishError = ensureError(error)
+      logStateChangeEvent(
+        reportId,
+        eventData.username,
+        previousStatus,
+        ReportStatus.COMPLETED,
+        publishError.status || 500,
+        publishError.message || 'Failed to submit report'
+      )
       throw error
     }
 
     logger.info('Report submitted', { reportId, submittedAt: submittedAt.toISOString() })
+    logStateChangeEvent(reportId, eventData.username, previousStatus, ReportStatus.COMPLETED)
 
     return stamped
   }

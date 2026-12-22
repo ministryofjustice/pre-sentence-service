@@ -1,4 +1,7 @@
 import config from '../config'
+import logger from '../../logger'
+import type { Request } from 'express'
+import { readReturnToCookie } from './returnTo'
 
 // This file is used for defining constants and utility functions for logging purposes
 
@@ -61,4 +64,180 @@ export function extractEnvironment(): string {
   if (targetUrl.includes('-preprod.')) return 'preprod'
   if (targetUrl.includes('.hmpps.service.justice.gov.uk')) return 'prod'
   return 'local-fallback'
+}
+
+export const AuditAction = {
+  Access: 'Access',
+  Logout: 'Logout',
+  ReportEdit: 'Report edit',
+  StateChange: 'State change',
+} as const
+
+export const AuditOutcome = {
+  Success: 'Success',
+  Failure: 'Failure',
+} as const
+
+export interface AuditFieldDetails {
+  persisted: string[]
+  dropped: string[]
+}
+
+export interface AuditLogFields extends Partial<AuditFieldDetails> {
+  auditEvent: 'psr_business_transaction'
+  userId: string
+  timestamp: string
+  psrId: string
+  action: (typeof AuditAction)[keyof typeof AuditAction]
+  outcome: string
+  statusCode: number
+  responseMessage: string
+  pageTitle?: string
+  sectionTitle?: string
+}
+
+export interface AuditLogInput extends Partial<AuditFieldDetails> {
+  userId: string
+  psrId: string
+  action: (typeof AuditAction)[keyof typeof AuditAction]
+  outcome: string
+  statusCode: number
+  responseMessage: string
+  pageTitle?: string
+  sectionTitle?: string
+}
+
+export type AuditEventInput = Omit<AuditLogInput, 'userId'> & { userId?: string }
+
+export function auditResponseMessage(statusCode: number, error?: Error): string {
+  if (statusCode >= 500) return 'Unexpected server error'
+  return error?.message || 'Request failed'
+}
+
+export function createAuditLogFields(input: AuditLogInput, timestamp = new Date()): AuditLogFields {
+  return {
+    auditEvent: 'psr_business_transaction',
+    ...input,
+    timestamp: timestamp.toISOString(),
+  }
+}
+
+export type AuditSeverity = 'debug' | 'info' | 'error'
+
+export function logAtSeverity(severity: AuditSeverity, fields: object, message: string): void {
+  switch (severity) {
+    case 'debug':
+      logger.debug(fields, message)
+      return
+    case 'error':
+      logger.error(fields, message)
+      return
+    default:
+      logger.info(fields, message)
+  }
+}
+
+export function auditSeverity(statusCode: number, outcome: string): AuditSeverity {
+  if (statusCode >= 400) return 'error'
+
+  const isExpectedRedirectFailure = outcome === AuditOutcome.Failure && statusCode >= 300 && statusCode < 400
+
+  if (outcome === AuditOutcome.Failure && !isExpectedRedirectFailure) return 'error'
+
+  return 'info'
+}
+
+export function logAuditEvent(req: Request, input: AuditEventInput, message: string): void
+export function logAuditEvent(fields: AuditLogFields, message: string): void
+export function logAuditEvent(
+  reqOrFields: Request | AuditLogFields,
+  inputOrMessage: AuditEventInput | string,
+  message?: string
+): void {
+  let fields: AuditLogFields
+
+  if ('auditEvent' in reqOrFields) {
+    fields = reqOrFields
+  } else {
+    const requestUser = reqOrFields.user as (Express.User & { username?: string }) | undefined
+    const derivedUserId = requestUser?.userUuid || requestUser?.username || 'system'
+    const input = inputOrMessage as AuditEventInput
+    const { userId: explicitUserId, ...eventInput } = input
+    fields = createAuditLogFields({ userId: explicitUserId || derivedUserId, ...eventInput })
+  }
+
+  const logMessage = typeof inputOrMessage === 'string' ? inputOrMessage : (message as string)
+  logAtSeverity(auditSeverity(fields.statusCode, fields.outcome), fields, logMessage)
+}
+
+export function logReportEditEvent(
+  req: Request,
+  psrId: string,
+  pageTitle: string,
+  statusCode: number,
+  responseMessage: string,
+  userId?: string,
+  sectionTitle?: string,
+  fieldDetails?: AuditFieldDetails
+): void {
+  logAuditEvent(
+    req,
+    {
+      userId,
+      psrId,
+      action: AuditAction.ReportEdit,
+      outcome: statusCode >= 400 ? AuditOutcome.Failure : AuditOutcome.Success,
+      statusCode,
+      responseMessage,
+      pageTitle,
+      sectionTitle,
+      ...fieldDetails,
+    },
+    'PSR report edit'
+  )
+}
+
+export function logStateChangeEvent(
+  psrId: string,
+  userId: string,
+  previousStatus: unknown,
+  newStatus: unknown,
+  statusCode = 200,
+  responseMessage = 'Report state changed successfully'
+): void {
+  const statusValue = (status: unknown): string => (status === null || status === undefined ? 'NULL' : String(status))
+
+  const fields = createAuditLogFields({
+    userId,
+    psrId,
+    action: AuditAction.StateChange,
+    outcome: `${statusValue(previousStatus)} to ${statusValue(newStatus)}`,
+    statusCode,
+    responseMessage,
+  })
+
+  if (statusCode >= 400) logger.error(fields, 'PSR report state change')
+  else logger.info(fields, 'PSR report state change')
+}
+
+export function getAuditUserId(req: Request): string {
+  const user = req.user as (Express.User & { username?: string }) | undefined
+  return user?.userUuid || user?.username || 'system'
+}
+
+export function extractPsrId(value: unknown): string {
+  if (typeof value !== 'string') return 'unknown'
+  const match = value.match(/(?:\/psr\/|\/report\/)([^/?#]+)/)
+  return match?.[1] ? decodeURIComponent(match[1]) : 'unknown'
+}
+
+export function extractPsrIdFromRequest(req: Request): string {
+  const candidates = [req.session?.returnTo, readReturnToCookie(req)?.returnTo, req.originalUrl, req.headers.referer]
+
+  for (const candidate of candidates) {
+    const psrId = extractPsrId(candidate)
+    if (psrId !== 'unknown') return psrId
+  }
+
+  return 'unknown'
 }
