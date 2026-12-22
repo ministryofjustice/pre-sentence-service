@@ -192,7 +192,7 @@ export default class SignYourReportController extends BaseController {
 
     logger.info('Updating report actions (signing and locking)', { reportId })
     try {
-      await this.updateReportActions(req, username)
+      await this.prepareReportForUpdate(req, username)
       logger.info('Report actions updated successfully', { reportId })
     } catch (e) {
       const error = e as HttpError
@@ -221,13 +221,20 @@ export default class SignYourReportController extends BaseController {
     }
 
     try {
-      await this.reportService.submitReport(reportId, this.eventService, {
-        eventNumber: this.report.id!,
-        crn: this.report.person.crn,
-        reportStatus: 'created',
-        username,
-        pdfUrl: `${config.domain}/api/v1/report/${this.report.id}/pdf`,
-      })
+      await this.reportService.submitReport(
+        reportId,
+        this.eventService,
+        {
+          eventNumber: this.report.id!,
+          crn: this.report.person.crn,
+          username,
+          pdfUrl: `${config.domain}/api/v1/report/${this.report.id}/pdf`,
+        },
+        {
+          signReportName: req.body.signReportName,
+          professionalStatus: req.body.professionalStatus,
+        }
+      )
     } catch (error) {
       const err = ensureError(error)
       const errorType = classifyError(err)
