@@ -3,15 +3,12 @@ import request from 'supertest'
 import appWithAllRoutes from './testutils/appSetup'
 import config from '../config'
 
+const mockGetAllReportsPaginated = jest.fn()
+
 jest.mock('../services/reportService', () => {
   return jest.fn().mockImplementation(() => {
     return {
-      getAllReportsPaginated: jest.fn().mockResolvedValue({
-        reports: [],
-        total: 0,
-        totalPages: 0,
-        currentPage: 1,
-      }),
+      getAllReportsPaginated: mockGetAllReportsPaginated,
     }
   })
 })
@@ -20,6 +17,7 @@ let app: Express
 
 beforeEach(() => {
   config.showReportListing = true
+  mockGetAllReportsPaginated.mockResolvedValue({ reports: [], total: 0, totalPages: 0, currentPage: 1 })
   app = appWithAllRoutes({})
 })
 
@@ -34,6 +32,25 @@ describe('GET /extend-session', () => {
 })
 
 describe('GET /', () => {
+  it('renders list status labels including reopened and deleted reports', async () => {
+    mockGetAllReportsPaginated.mockResolvedValue({
+      reports: [
+        { id: '1', status: 'STARTED', displayStatus: 'IN PROGRESS*', createdAt: new Date() },
+        { id: '2', status: 'COMPLETED', displayStatus: 'DELETED', isDeleted: true, createdAt: new Date() },
+      ],
+      total: 2,
+      totalPages: 1,
+      currentPage: 1,
+    })
+    await request(app)
+      .get('/')
+      .expect(200)
+      .expect(res => {
+        expect(res.text).toContain('IN PROGRESS*')
+        expect(res.text).toContain('DELETED')
+      })
+  })
+
   it('should render index page', () => {
     return request(app)
       .get('/')
