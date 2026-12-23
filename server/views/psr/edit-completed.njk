@@ -12,6 +12,15 @@
   <main class="govuk-body">
     <div class="govuk-grid-row">
       <div class="govuk-grid-column-two-thirds">
+        {% if formValidation.errors | length %}
+          {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+
+          {{ govukErrorSummary({
+            titleText: "There is a problem",
+            errorList: errorList
+          }) }}
+        {% endif %}
+
         <h1 class="govuk-heading-l">Edit a completed pre-sentence report</h1>
         <p class="govuk-body">This PSR was last signed and completed by {{ signedBy }} on {{ signedAt | formatDateLong }} at {{ signedAt | formatTimeHM }}.</p>
 

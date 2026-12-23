@@ -136,11 +136,11 @@ export default function Index(
   )
   router.get<ReportParams>(
     routePrefix('/:reportId/edit-completed'),
-    asyncMiddleware((req, res) => new EditCompletedReportController(reportService).get(req, res))
+    asyncMiddleware((req, res) => new EditCompletedReportController(reportService, eventService).get(req, res))
   )
   router.post<ReportParams>(
     routePrefix('/:reportId/edit-completed'),
-    asyncMiddleware((req, res) => new EditCompletedReportController(reportService).post(req, res))
+    asyncMiddleware((req, res) => new EditCompletedReportController(reportService, eventService).post(req, res))
   )
 
   return router

@@ -2,9 +2,13 @@
 
 {% set errorList = [] %}
 {% set elementsWithError = [] %}
+
 {% for key, message in formValidation.errors %}
-  {{ errorList.push({ text: message, href: "#" + key }) }}
-  {{ elementsWithError.push(key) }}
+  {% if key == "submission" or key == "reopen" %}
+    {{ errorList.push({ text: message }) }}
+  {% else %}
+    {{ errorList.push({ text: message, href: "#" + key }) }}
+  {% endif %}  {{ elementsWithError.push(key) }}
 {% endfor %}
 
 {% block content %}
