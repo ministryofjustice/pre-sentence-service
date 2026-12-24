@@ -88,10 +88,7 @@ describe('SignYourReportController', () => {
       updateReport: jest.fn().mockResolvedValue(mockedReportData),
       updateFieldValues: jest.fn().mockResolvedValue(mockedReportData),
       persistPartialFieldValues: jest.fn().mockResolvedValue({ persisted: [], dropped: [] }),
-      submitReport: jest.fn().mockImplementation(async (reportId: string, es: EventService, eventData) => {
-        await es.sendReportEvent({ ...eventData, reportId })
-        return mockedReportData
-      }),
+      submitReport: jest.fn().mockResolvedValue(mockedReportData),
       hasReportBeenSigned: jest.fn().mockResolvedValue(false),
     } as unknown as ReportService
 
@@ -205,7 +202,7 @@ describe('SignYourReportController', () => {
     )
   })
 
-  it('publishes domain event when report is signed and locked', async () => {
+  it('passes event metadata to reportService when report is signed and locked', async () => {
     ;(reportService.getReportById as jest.Mock).mockResolvedValue({
       ...mockedReportData,
       id: '123',
@@ -218,14 +215,27 @@ describe('SignYourReportController', () => {
 
     await controller.post(req, res)
 
-    expect(eventService.sendReportEvent).toHaveBeenCalledWith({
-      reportId: '123',
-      eventNumber: '123',
-      crn: 'X012345',
-      reportStatus: 'created',
-      username: 'testuser',
-      pdfUrl: expect.stringContaining('/api/v1/report/123/pdf'),
-    })
+    expect(reportService.submitReport).toHaveBeenCalledWith(
+      '123',
+      eventService,
+      {
+        eventNumber: '123',
+        crn: 'X012345',
+        username: 'testuser',
+        pdfUrl: expect.stringContaining('/api/v1/report/123/pdf'),
+      },
+      {
+        signReportName: 'Officer Name',
+        professionalStatus: 'registered probation officer',
+      }
+    )
+    expect(reportService.updateFieldValues).not.toHaveBeenCalledWith(
+      '123',
+      expect.arrayContaining([
+        expect.objectContaining({ questionValue: 'signReportName' }),
+        expect.objectContaining({ questionValue: 'professionalStatus' }),
+      ])
+    )
     expect(res.redirect).toHaveBeenCalledWith('/psr/123/publish-report')
   })
 

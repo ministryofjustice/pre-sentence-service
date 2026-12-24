@@ -1,4 +1,4 @@
-import { EntityManager } from 'typeorm'
+import { EntityManager, In } from 'typeorm'
 import ReportStatusHistoryService from './reportStatusHistoryService'
 import { dataSource } from '../repositories/db'
 
@@ -12,7 +12,7 @@ jest.mock('../repositories/db', () => ({
 
 describe('ReportStatusHistoryService', () => {
   let reportStatusHistoryService: ReportStatusHistoryService
-  let repository: { save: jest.Mock; delete: jest.Mock; count: jest.Mock; findOne: jest.Mock }
+  let repository: { save: jest.Mock; delete: jest.Mock; count: jest.Mock; findOne: jest.Mock; find: jest.Mock }
 
   beforeEach(() => {
     jest.clearAllMocks()
@@ -22,6 +22,7 @@ describe('ReportStatusHistoryService', () => {
       delete: jest.fn(),
       count: jest.fn(),
       findOne: jest.fn(),
+      find: jest.fn(),
     }
     ;(dataSource.manager.getRepository as jest.Mock).mockReturnValue(repository)
   })
@@ -109,6 +110,23 @@ describe('ReportStatusHistoryService', () => {
     const result = await reportStatusHistoryService.hasEverHadStatus('r1', 'COMPLETED')
 
     expect(result).toBe(false)
+  })
+
+  it('finds reports with a completed-to-started transition in one query', async () => {
+    repository.find.mockResolvedValue([{ reportId: 'r1' }, { reportId: 'r1' }])
+
+    const result = await reportStatusHistoryService.getReopenedReportIds(['r1', 'r2'])
+
+    expect(repository.find).toHaveBeenCalledWith({
+      select: { reportId: true },
+      where: { reportId: In(['r1', 'r2']), previousStatus: 'COMPLETED', newStatus: 'STARTED' },
+    })
+    expect(result).toEqual(new Set(['r1']))
+  })
+
+  it('does not query history for an empty page', async () => {
+    expect(await reportStatusHistoryService.getReopenedReportIds([])).toEqual(new Set())
+    expect(repository.find).not.toHaveBeenCalled()
   })
 
   it('getLatestStatusChangeTo returns the most recent row with that newStatus, null when none', async () => {

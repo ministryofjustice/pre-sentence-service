@@ -1,5 +1,6 @@
-import { EntityManager } from 'typeorm'
+import { EntityManager, In } from 'typeorm'
 import { dataSource } from '../repositories/db'
+import { ReportStatus } from '../repositories/entities/reportDetails'
 import ReportStatusHistory from '../repositories/entities/reportStatusHistory'
 
 export const DELETED_STATUS = 'DELETED'
@@ -41,6 +42,20 @@ export default class ReportStatusHistoryService {
       ],
     })
     return count > 0
+  }
+
+  public async getReopenedReportIds(reportIds: string[]): Promise<Set<string>> {
+    if (reportIds.length === 0) return new Set()
+
+    const changes = await dataSource.manager.getRepository(ReportStatusHistory).find({
+      select: { reportId: true },
+      where: {
+        reportId: In(reportIds),
+        previousStatus: ReportStatus.COMPLETED,
+        newStatus: ReportStatus.STARTED,
+      },
+    })
+    return new Set(changes.map(change => change.reportId))
   }
 
   public async getLatestStatusChangeTo(

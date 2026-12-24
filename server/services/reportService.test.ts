@@ -8,6 +8,7 @@ import { EntityManager } from 'typeorm'
 import config from '../config'
 import { dataSource } from '../repositories/db'
 import { IReportPage } from './reportDetailsService'
+import * as logging from '../utils/logging'
 
 jest.mock('../repositories/db', () => ({
   dataSource: {
@@ -27,25 +28,98 @@ beforeEach(() => {
   )
 })
 
+describe('ReportService.getAllReportsPaginated', () => {
+  it('derives list labels from status, deletion and reopening history', async () => {
+    const service = new ReportService()
+    const details = (service as unknown as { reportDetailsService: jest.Mocked<ReportDetailsService> })
+      .reportDetailsService
+    const history = (service as unknown as { reportStatusHistoryService: jest.Mocked<ReportStatusHistoryService> })
+      .reportStatusHistoryService
+    const reports = [
+      { id: 'new', status: ReportStatus.NOT_STARTED },
+      { id: 'started', status: ReportStatus.STARTED },
+      { id: 'complete', status: ReportStatus.COMPLETED },
+      { id: 'locked', status: ReportStatus.LOCKED },
+      { id: 'reopened', status: ReportStatus.STARTED },
+      { id: 'resigned', status: ReportStatus.COMPLETED },
+      { id: 'relocked', status: ReportStatus.LOCKED },
+      { id: 'deleted', status: ReportStatus.COMPLETED, isDeleted: true },
+    ]
+    details.getAllReportsPaginated.mockResolvedValue({ reports: reports as never, total: 8, totalPages: 1 })
+    history.getReopenedReportIds.mockResolvedValue(new Set(['reopened', 'resigned', 'relocked', 'deleted']))
+
+    const result = await service.getAllReportsPaginated(1, 20)
+
+    expect(history.getReopenedReportIds).toHaveBeenCalledWith([
+      'started',
+      'complete',
+      'locked',
+      'reopened',
+      'resigned',
+      'relocked',
+    ])
+    expect(result.reports.map(report => report.displayStatus)).toEqual([
+      'NOT STARTED',
+      'IN PROGRESS',
+      'COMPLETED',
+      'LOCKED',
+      'IN PROGRESS*',
+      'COMPLETED*',
+      'LOCKED*',
+      'DELETED',
+    ])
+    expect(result).toMatchObject({ total: 8, totalPages: 1, currentPage: 1 })
+  })
+})
+
 describe('ReportService.submitReport', () => {
   let reportService: ReportService
   let reportDetailsService: jest.Mocked<ReportDetailsService>
   let reportStatusHistoryService: jest.Mocked<ReportStatusHistoryService>
   let eventService: jest.Mocked<EventService>
+  let originalUnlockedSigning: boolean
 
   const mockStamped = { id: 'r1', submittedAt: new Date() } as never
+  const signatureData = {
+    signReportName: 'Jane Doe',
+    professionalStatus: 'registered probation officer',
+  }
+  const originalPages = [
+    {
+      name: 'sign-your-report',
+      questions: [
+        { id: 0, value: 'signReportName', answer: 'Previous Name' },
+        { id: 1, value: 'professionalStatus', answer: 'Previous Status' },
+      ],
+    },
+    { name: 'other-page', questions: [{ id: 0, value: 'other', answer: 'unchanged' }] },
+  ]
+  const copyOriginalPages = () =>
+    originalPages.map(page => ({
+      ...page,
+      questions: page.questions.map(question => ({ ...question })),
+    }))
 
   beforeEach(() => {
+    originalUnlockedSigning = config.features.unlockedSigning
+    config.features.unlockedSigning = false
+
     reportService = new ReportService()
     reportDetailsService = (reportService as unknown as { reportDetailsService: jest.Mocked<ReportDetailsService> })
       .reportDetailsService
     reportStatusHistoryService = (
       reportService as unknown as { reportStatusHistoryService: jest.Mocked<ReportStatusHistoryService> }
     ).reportStatusHistoryService
-    reportDetailsService.getReportDetailsByIdForUpdate = jest
-      .fn()
-      .mockResolvedValue({ id: 'r1', status: ReportStatus.STARTED, isDeleted: false })
+    reportDetailsService.getReportDetailsByIdForUpdate = jest.fn().mockResolvedValue({
+      id: 'r1',
+      status: ReportStatus.STARTED,
+      isDeleted: false,
+      submittedAt: null,
+      pages: copyOriginalPages(),
+    })
+    reportDetailsService.getReportDetailsById = jest.fn().mockResolvedValue({ id: 'r1', pages: copyOriginalPages() })
     reportDetailsService.updateReportDetails = jest.fn().mockResolvedValue(mockStamped)
+    reportDetailsService.updateReportPages = jest.fn().mockResolvedValue(mockStamped)
     reportStatusHistoryService.recordStatusChange = jest.fn().mockResolvedValue({ id: 'h1' })
 
     eventService = {
@@ -53,97 +127,49 @@ describe('ReportService.submitReport', () => {
     } as unknown as jest.Mocked<EventService>
   })
 
-  it('stamps submittedAt, publishes event, returns the stamped report', async () => {
-    eventService.sendReportEvent.mockResolvedValue({} as never)
-
-    const result = await reportService.submitReport('r1', eventService, {
-      eventNumber: 'r1',
-      crn: 'X1',
-      reportStatus: 'created',
-      username: 'u',
-    })
-
-    expect(reportDetailsService.updateReportDetails).toHaveBeenCalledWith(
-      'r1',
-      expect.objectContaining({ submittedAt: expect.any(Date), status: ReportStatus.COMPLETED }),
-      txManager
-    )
-    expect(eventService.sendReportEvent).toHaveBeenCalledTimes(2)
-    expect(result).toBe(mockStamped)
-  })
-
-  it('publishes a completed event with the same payload alongside the created event', async () => {
-    eventService.sendReportEvent.mockResolvedValue({} as never)
-
-    await reportService.submitReport('r1', eventService, {
-      eventNumber: 'r1',
-      crn: 'X1',
-      reportStatus: 'created',
-      username: 'u',
-      pdfUrl: 'https://example.com/pdf',
-    })
-
-    expect(eventService.sendReportEvent).toHaveBeenCalledTimes(2)
-    expect(eventService.sendReportEvent).toHaveBeenNthCalledWith(1, {
-      reportId: 'r1',
-      eventNumber: 'r1',
-      crn: 'X1',
-      reportStatus: 'created',
-      username: 'u',
-      pdfUrl: 'https://example.com/pdf',
-    })
-    expect(eventService.sendReportEvent).toHaveBeenNthCalledWith(2, {
-      reportId: 'r1',
-      eventNumber: 'r1',
-      crn: 'X1',
-      reportStatus: 'completed',
-      username: 'u',
-      pdfUrl: 'https://example.com/pdf',
-    })
-  })
-
-  it('rolls back status and submittedAt when the completed event fails after the created event succeeded', async () => {
-    jest.useFakeTimers()
-    eventService.sendReportEvent.mockResolvedValueOnce({} as never).mockRejectedValue(new Error('SNS down'))
-
-    const promise = reportService
-      .submitReport('r1', eventService, {
-        eventNumber: 'r1',
-        crn: 'X1',
-        reportStatus: 'created',
-        username: 'u',
-      })
-      .catch(e => e)
-
-    await jest.runAllTimersAsync()
-    const result = await promise
-
-    expect(result).toBeInstanceOf(Error)
-    expect(reportDetailsService.updateReportDetails).toHaveBeenLastCalledWith(
-      'r1',
-      {
-        submittedAt: null,
-        status: ReportStatus.STARTED,
-      },
-      txManager
-    )
-    expect(reportStatusHistoryService.removeStatusChange).toHaveBeenCalledWith('h1', txManager)
+  afterEach(() => {
+    config.features.unlockedSigning = originalUnlockedSigning
     jest.useRealTimers()
   })
 
-  it('stamps submittedAt and sets status COMPLETED, recording previous -> COMPLETED history with eventData.username', async () => {
+  it.each([
+    ['created', false],
+    ['completed', true],
+  ])('stores the signature and publishes a %s event (unlocked signing=%s)', async (status, unlockedSigning) => {
+    config.features.unlockedSigning = unlockedSigning
     eventService.sendReportEvent.mockResolvedValue({} as never)
-
-    await reportService.submitReport('r1', eventService, {
+    const eventData = {
       eventNumber: 'r1',
       crn: 'X1',
-      reportStatus: 'created',
       username: 'u',
-    })
+      pdfUrl: 'https://example.com/pdf',
+    }
+
+    const result = await reportService.submitReport('r1', eventService, eventData, signatureData)
 
     expect(reportDetailsService.updateReportDetails).toHaveBeenCalledWith(
       'r1',
       expect.objectContaining({ submittedAt: expect.any(Date), status: ReportStatus.COMPLETED }),
+      txManager
+    )
+    expect(eventService.sendReportEvent).toHaveBeenCalledTimes(1)
+    expect(eventService.sendReportEvent).toHaveBeenCalledWith({
+      ...eventData,
+      reportId: 'r1',
+      reportStatus: status,
+    })
+    expect(reportDetailsService.updateReportPages).toHaveBeenCalledWith(
+      'r1',
+      [
+        {
+          name: 'sign-your-report',
+          questions: [
+            { id: 0, value: 'signReportName', answer: signatureData.signReportName },
+            { id: 1, value: 'professionalStatus', answer: signatureData.professionalStatus },
+          ],
+        },
+        originalPages[1],
+      ],
       txManager
     )
     expect(reportStatusHistoryService.recordStatusChange).toHaveBeenCalledWith(
@@ -155,101 +181,103 @@ describe('ReportService.submitReport', () => {
       },
       txManager
     )
+    expect(result).toBe(mockStamped)
   })
 
-  it('retries publish up to 3 times before giving up', async () => {
-    jest.useFakeTimers()
-    eventService.sendReportEvent.mockRejectedValue(new Error('SNS down'))
+  it('replaces the previous completed signature and professional status instead of duplicating them', async () => {
+    config.features.unlockedSigning = true
+    eventService.sendReportEvent.mockResolvedValue({} as never)
 
-    const promise = reportService
-      .submitReport('r1', eventService, {
-        eventNumber: 'r1',
-        crn: 'X1',
-        reportStatus: 'created',
-        username: 'u',
-      })
-      .catch(e => e)
-
-    await jest.runAllTimersAsync()
-    const result = await promise
-
-    expect(result).toBeInstanceOf(Error)
-    expect((result as Error).message).toBe('SNS down')
-    expect(eventService.sendReportEvent).toHaveBeenCalledTimes(3)
-    jest.useRealTimers()
-  })
-
-  it('rolls back submittedAt to null when publish fails on every retry', async () => {
-    jest.useFakeTimers()
-    eventService.sendReportEvent.mockRejectedValue(new Error('SNS down'))
-
-    const promise = reportService
-      .submitReport('r1', eventService, {
-        eventNumber: 'r1',
-        crn: 'X1',
-        reportStatus: 'created',
-        username: 'u',
-      })
-      .catch(e => e)
-
-    await jest.runAllTimersAsync()
-    await promise
-
-    expect(reportDetailsService.updateReportDetails).toHaveBeenNthCalledWith(
-      1,
+    await reportService.submitReport(
       'r1',
-      expect.objectContaining({ submittedAt: expect.any(Date), status: ReportStatus.COMPLETED }),
-      txManager
-    )
-    expect(reportDetailsService.updateReportDetails).toHaveBeenLastCalledWith(
-      'r1',
+      eventService,
       {
-        submittedAt: null,
-        status: ReportStatus.STARTED,
+        eventNumber: 'r1',
+        crn: 'X1',
+        username: 'u',
+        pdfUrl: 'https://example.com/pdf',
       },
-      txManager
+      signatureData
     )
-    jest.useRealTimers()
+
+    const updatedPages = reportDetailsService.updateReportPages.mock.calls[0][1]
+    const signaturePage = updatedPages.find(page => page.name === 'sign-your-report')
+
+    expect(signaturePage?.questions.filter(question => question.value === 'signReportName')).toEqual([
+      {
+        id: 0,
+        value: 'signReportName',
+        answer: 'Jane Doe',
+      },
+    ])
+    expect(signaturePage?.questions.filter(question => question.value === 'professionalStatus')).toEqual([
+      {
+        id: 1,
+        value: 'professionalStatus',
+        answer: 'registered probation officer',
+      },
+    ])
+    expect(signaturePage?.questions).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ answer: 'Previous Name' }),
+        expect.objectContaining({ answer: 'Previous Status' }),
+      ])
+    )
   })
 
-  it('on publish failure, restores previous status and submittedAt null, and removes the history row', async () => {
+  it('rolls back status and submittedAt when the selected event fails', async () => {
+    const previousSubmittedAt = new Date('2026-10-20T14:02:00Z')
+    reportDetailsService.getReportDetailsByIdForUpdate = jest.fn().mockResolvedValue({
+      id: 'r1',
+      status: ReportStatus.STARTED,
+      isDeleted: false,
+      submittedAt: previousSubmittedAt,
+      pages: copyOriginalPages(),
+    })
     jest.useFakeTimers()
     eventService.sendReportEvent.mockRejectedValue(new Error('SNS down'))
 
-    const promise = reportService
-      .submitReport('r1', eventService, {
+    const promise = reportService.submitReport(
+      'r1',
+      eventService,
+      {
         eventNumber: 'r1',
         crn: 'X1',
-        reportStatus: 'created',
         username: 'u',
-      })
-      .catch(e => e)
-
+      },
+      signatureData
+    )
+    const rejection = expect(promise).rejects.toThrow('SNS down')
     await jest.runAllTimersAsync()
-    await promise
+    await rejection
 
+    expect(eventService.sendReportEvent).toHaveBeenCalledTimes(3)
     expect(reportDetailsService.updateReportDetails).toHaveBeenLastCalledWith(
       'r1',
       {
-        submittedAt: null,
+        submittedAt: previousSubmittedAt,
         status: ReportStatus.STARTED,
+        pages: originalPages,
       },
       txManager
     )
     expect(reportStatusHistoryService.removeStatusChange).toHaveBeenCalledWith('h1', txManager)
-    jest.useRealTimers()
   })
 
   it('fails the whole stamping transaction when recording the history row fails, without publishing', async () => {
     reportStatusHistoryService.recordStatusChange = jest.fn().mockRejectedValue(new Error('DB down'))
 
     await expect(
-      reportService.submitReport('r1', eventService, {
-        eventNumber: 'r1',
-        crn: 'X1',
-        reportStatus: 'created',
-        username: 'u',
-      })
+      reportService.submitReport(
+        'r1',
+        eventService,
+        {
+          eventNumber: 'r1',
+          crn: 'X1',
+          username: 'u',
+        },
+        signatureData
+      )
     ).rejects.toThrow('DB down')
 
     expect(reportDetailsService.updateReportDetails).toHaveBeenCalledTimes(1)
@@ -261,12 +289,16 @@ describe('ReportService.submitReport', () => {
     reportDetailsService.getReportDetailsByIdForUpdate = jest.fn().mockResolvedValue(null)
 
     await expect(
-      reportService.submitReport('missing', eventService, {
-        eventNumber: 'missing',
-        crn: 'X1',
-        reportStatus: 'created',
-        username: 'u',
-      })
+      reportService.submitReport(
+        'missing',
+        eventService,
+        {
+          eventNumber: 'missing',
+          crn: 'X1',
+          username: 'u',
+        },
+        signatureData
+      )
     ).rejects.toThrow(/not found/)
 
     expect(eventService.sendReportEvent).not.toHaveBeenCalled()
@@ -1011,124 +1043,198 @@ describe('reopenReport', () => {
   let reportService: ReportService
   let reportDetailsService: jest.Mocked<ReportDetailsService>
   let reportStatusHistoryService: jest.Mocked<ReportStatusHistoryService>
+  let eventService: jest.Mocked<EventService>
+  let stateChangeLog: jest.SpyInstance
+  const eventData = {
+    eventNumber: 'r1',
+    crn: 'X1',
+    username: 'user1',
+    pdfUrl: 'https://example.test/report.pdf',
+  }
+  const pages = [
+    {
+      name: 'sign-your-report',
+      questions: [
+        { id: 0, value: 'signReportName', answer: 'Jane Doe' },
+        { id: 1, value: 'professionalStatus', answer: 'Officer' },
+        { id: 2, value: 'otherSignaturePageField', answer: 'retain me' },
+      ],
+    },
+    {
+      name: 'other-page',
+      questions: [{ id: 0, value: 'someQuestion', answer: 'someAnswer' }],
+    },
+  ]
 
   beforeEach(() => {
+    stateChangeLog = jest.spyOn(logging, 'logStateChangeEvent').mockImplementation()
     reportService = new ReportService()
     reportDetailsService = (reportService as unknown as { reportDetailsService: jest.Mocked<ReportDetailsService> })
       .reportDetailsService
     reportStatusHistoryService = (
       reportService as unknown as { reportStatusHistoryService: jest.Mocked<ReportStatusHistoryService> }
     ).reportStatusHistoryService
+    reportStatusHistoryService.recordStatusChange = jest.fn().mockResolvedValue({ id: 'h1' } as never)
+    eventService = {
+      sendReportEvent: jest.fn().mockResolvedValue({} as never),
+    } as unknown as jest.Mocked<EventService>
   })
 
-  it('clears signature fields, nulls submittedAt, sets STARTED via the audited updateReport seam with the username', async () => {
-    const pages = [
-      {
-        name: 'sign-your-report',
-        questions: [
-          { id: 0, value: 'signReportName', answer: 'Jane Doe' },
-          { id: 1, value: 'professionalStatus', answer: 'Officer' },
-        ],
-      },
-      {
-        name: 'other-page',
-        questions: [{ id: 0, value: 'someQuestion', answer: 'someAnswer' }],
-      },
-    ]
-    reportDetailsService.getReportDetailsByIdForUpdate = jest
-      .fn()
-      .mockResolvedValue({ id: 'r1', status: ReportStatus.COMPLETED, isDeleted: false, pages })
-    reportDetailsService.updateReportDetails = jest.fn().mockResolvedValue({ id: 'r1', status: ReportStatus.STARTED })
+  afterEach(() => {
+    jest.useRealTimers()
+    stateChangeLog.mockRestore()
+  })
 
-    const updateReportSpy = jest.spyOn(reportService, 'updateReport')
+  it('clears signature fields, records the status change and publishes the reopen event', async () => {
+    const submittedAt = new Date('2026-10-28T14:02:00Z')
+    reportDetailsService.getReportDetailsByIdForUpdate = jest.fn().mockResolvedValue({
+      id: 'r1',
+      status: ReportStatus.COMPLETED,
+      isDeleted: false,
+      submittedAt,
+      pages,
+    } as never)
+    reportDetailsService.updateReportDetails = jest.fn().mockResolvedValue({ id: 'r1' })
 
-    await reportService.reopenReport('r1', 'user1')
+    await reportService.reopenReport('r1', eventService, eventData)
 
-    expect(updateReportSpy).toHaveBeenCalledTimes(1)
-    expect(updateReportSpy).toHaveBeenCalledWith(
+    expect(reportDetailsService.updateReportDetails).toHaveBeenCalledWith(
       'r1',
       {
         status: ReportStatus.STARTED,
         submittedAt: null,
         pages: [
-          { name: 'sign-your-report', questions: [] },
+          {
+            name: 'sign-your-report',
+            questions: [{ id: 2, value: 'otherSignaturePageField', answer: 'retain me' }],
+          },
           { name: 'other-page', questions: [{ id: 0, value: 'someQuestion', answer: 'someAnswer' }] },
         ],
       },
-      txManager,
-      'user1'
+      txManager
+    )
+    expect(reportStatusHistoryService.recordStatusChange).toHaveBeenCalledTimes(1)
+    expect(reportStatusHistoryService.recordStatusChange).toHaveBeenCalledWith(
+      {
+        reportId: 'r1',
+        previousStatus: ReportStatus.COMPLETED,
+        newStatus: ReportStatus.STARTED,
+        changedBy: 'user1',
+      },
+      txManager
+    )
+    expect(eventService.sendReportEvent).toHaveBeenCalledWith({
+      ...eventData,
+      reportId: 'r1',
+      reportStatus: 'reopened',
+    })
+    expect(stateChangeLog).toHaveBeenCalledWith('r1', 'user1', ReportStatus.COMPLETED, ReportStatus.STARTED)
+    expect(stateChangeLog.mock.invocationCallOrder[0]).toBeGreaterThan(
+      eventService.sendReportEvent.mock.invocationCallOrder[0]
     )
   })
 
-  it('passes pages through unchanged when the sign-your-report page is absent', async () => {
-    const pages = [{ name: 'other-page', questions: [{ id: 0, value: 'someQuestion', answer: 'someAnswer' }] }]
-    reportDetailsService.getReportDetailsByIdForUpdate = jest
-      .fn()
-      .mockResolvedValue({ id: 'r1', status: ReportStatus.COMPLETED, isDeleted: false, pages })
-    reportDetailsService.updateReportDetails = jest.fn().mockResolvedValue({ id: 'r1', status: ReportStatus.STARTED })
+  it('reopens reports without a sign page without changing their other pages', async () => {
+    const otherPages = [
+      {
+        name: 'other-page',
+        questions: [{ id: 0, value: 'someQuestion', answer: 'someAnswer' }],
+      },
+    ]
+    reportDetailsService.getReportDetailsByIdForUpdate = jest.fn().mockResolvedValue({
+      id: 'r1',
+      status: ReportStatus.COMPLETED,
+      isDeleted: false,
+      pages: otherPages,
+    } as never)
+    reportDetailsService.updateReportDetails = jest.fn().mockResolvedValue({ id: 'r1' })
 
-    const updateReportSpy = jest.spyOn(reportService, 'updateReport')
+    await reportService.reopenReport('r1', eventService, eventData)
 
-    await reportService.reopenReport('r1', 'user1')
-
-    expect(updateReportSpy).toHaveBeenCalledWith(
+    expect(reportDetailsService.updateReportDetails).toHaveBeenCalledWith(
       'r1',
-      { status: ReportStatus.STARTED, submittedAt: null, pages },
-      txManager,
-      'user1'
+      { status: ReportStatus.STARTED, submittedAt: null, pages: otherPages },
+      txManager
     )
   })
 
-  it('throws 404 for unknown or soft-deleted reports and writes nothing', async () => {
-    reportDetailsService.getReportDetailsByIdForUpdate = jest.fn().mockResolvedValue(null)
+  it('restores the report and status history if publishing the reopen event fails', async () => {
+    const submittedAt = new Date('2026-10-28T14:02:00Z')
+    reportDetailsService.getReportDetailsByIdForUpdate = jest.fn().mockResolvedValue({
+      id: 'r1',
+      status: ReportStatus.COMPLETED,
+      isDeleted: false,
+      submittedAt,
+      pages,
+    } as never)
+    reportDetailsService.updateReportDetails = jest.fn().mockResolvedValue({ id: 'r1' })
+    eventService.sendReportEvent.mockRejectedValue(new Error('SNS down'))
 
-    await expect(reportService.reopenReport('missing', 'user1')).rejects.toMatchObject({
-      status: 404,
-      message: 'Report missing not found',
-    })
+    jest.useFakeTimers()
+    const result = reportService.reopenReport('r1', eventService, eventData)
+    const rejection = expect(result).rejects.toThrow('SNS down')
+    await jest.runAllTimersAsync()
+    await rejection
 
-    expect(reportDetailsService.updateReportDetails).not.toHaveBeenCalled()
-    expect(reportStatusHistoryService.recordStatusChange).not.toHaveBeenCalled()
-
-    reportDetailsService.getReportDetailsByIdForUpdate = jest
-      .fn()
-      .mockResolvedValue({ id: 'r1', status: ReportStatus.COMPLETED, isDeleted: true })
-
-    await expect(reportService.reopenReport('r1', 'user1')).rejects.toMatchObject({
-      status: 404,
-      message: 'Report r1 not found',
-    })
-
-    expect(reportDetailsService.updateReportDetails).not.toHaveBeenCalled()
-    expect(reportStatusHistoryService.recordStatusChange).not.toHaveBeenCalled()
+    expect(eventService.sendReportEvent).toHaveBeenCalledTimes(3)
+    expect(reportDetailsService.updateReportDetails).toHaveBeenLastCalledWith(
+      'r1',
+      { status: ReportStatus.COMPLETED, submittedAt, pages },
+      txManager
+    )
+    expect(reportStatusHistoryService.removeStatusChange).toHaveBeenCalledWith('h1', txManager)
+    expect(stateChangeLog).toHaveBeenCalledWith(
+      'r1',
+      'user1',
+      ReportStatus.COMPLETED,
+      ReportStatus.STARTED,
+      500,
+      'SNS down'
+    )
+    expect(stateChangeLog).toHaveBeenCalledTimes(1)
+    expect(stateChangeLog.mock.invocationCallOrder[0]).toBeGreaterThan(
+      reportStatusHistoryService.removeStatusChange.mock.invocationCallOrder[0]
+    )
   })
 
-  it('throws 409 for a STARTED (never-signed) report and writes nothing', async () => {
-    reportDetailsService.getReportDetailsByIdForUpdate = jest
-      .fn()
-      .mockResolvedValue({ id: 'r1', status: ReportStatus.STARTED, isDeleted: false })
+  it.each([
+    [null, 404, 'Report missing not found'],
+    [{ id: 'r1', isDeleted: true, status: ReportStatus.COMPLETED, pages }, 404, 'Report r1 not found'],
+    [{ id: 'r1', isDeleted: false, status: ReportStatus.STARTED, pages }, 409, 'Report r1 is not in a COMPLETED state'],
+    [{ id: 'r1', isDeleted: false, status: ReportStatus.LOCKED, pages }, 409, 'Report r1 is not in a COMPLETED state'],
+    [
+      { id: 'r1', isDeleted: false, status: ReportStatus.COMPLETED, pages: [] },
+      409,
+      'Completed report r1 has no pages',
+    ],
+  ])('rejects an invalid report state without updating or publishing', async (report, status, message) => {
+    reportDetailsService.getReportDetailsByIdForUpdate = jest.fn().mockResolvedValue(report as never)
 
-    await expect(reportService.reopenReport('r1', 'user1')).rejects.toMatchObject({
-      status: 409,
-      message: 'Report r1 is not in a COMPLETED state',
+    await expect(reportService.reopenReport(report ? 'r1' : 'missing', eventService, eventData)).rejects.toMatchObject({
+      status,
+      message,
     })
 
     expect(reportDetailsService.updateReportDetails).not.toHaveBeenCalled()
     expect(reportStatusHistoryService.recordStatusChange).not.toHaveBeenCalled()
+    expect(eventService.sendReportEvent).not.toHaveBeenCalled()
   })
 
-  it('throws 409 for a LOCKED report and writes nothing', async () => {
-    reportDetailsService.getReportDetailsByIdForUpdate = jest
-      .fn()
-      .mockResolvedValue({ id: 'r1', status: ReportStatus.LOCKED, isDeleted: false })
+  it('does not publish or record history when the report update fails', async () => {
+    reportDetailsService.getReportDetailsByIdForUpdate = jest.fn().mockResolvedValue({
+      id: 'r1',
+      status: ReportStatus.COMPLETED,
+      isDeleted: false,
+      pages,
+    } as never)
+    reportDetailsService.updateReportDetails = jest.fn().mockResolvedValue(null)
 
-    await expect(reportService.reopenReport('r1', 'user1')).rejects.toMatchObject({
-      status: 409,
-      message: 'Report r1 is not in a COMPLETED state',
-    })
+    await expect(reportService.reopenReport('r1', eventService, eventData)).rejects.toThrow(
+      'Report r1 not found when reopening'
+    )
 
-    expect(reportDetailsService.updateReportDetails).not.toHaveBeenCalled()
     expect(reportStatusHistoryService.recordStatusChange).not.toHaveBeenCalled()
+    expect(eventService.sendReportEvent).not.toHaveBeenCalled()
   })
 })
 
