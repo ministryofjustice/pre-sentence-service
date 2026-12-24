@@ -1,0 +1,211 @@
+version: v1.25.0
+ignore:
+  SNYK-JS-TAR-23314539:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314540:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314541:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314544:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314548:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314552:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314556:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314559:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314562:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314568:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314571:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314575:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314577:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314581:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314582:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314585:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314589:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314592:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314595:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314599:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314602:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314605:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314608:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314611:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314614:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+  SNYK-JS-TAR-23314617:
+    - '*':
+        reason: >-
+          tar is bundled inside npm in the hmpps-node base image and is only used
+          at build time (npm ci). The runtime never extracts archives. No npm release
+          bundles tar >= 8.0.2 yet. Review once a fixed npm is available.
+        expires: 2027-01-07T00:00:00.000Z
+        created: 2026-12-24T00:00:00.000Z
+patch: {}
